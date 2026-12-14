@@ -1,0 +1,8 @@
+User-agent: *
+# prefix rules: /admin also covers /admin.html
+Disallow: /admin
+Disallow: /commande
+Disallow: /compte
+Disallow: /merci
+
+Sitemap: https://knockoutboxinggear.com/sitemap.xml
