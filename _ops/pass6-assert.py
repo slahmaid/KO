@@ -92,11 +92,7 @@ def main():
         fail("pass1 lead missing")
     if "Total à payer à la livraison" not in idx:
         fail("pass5 cart total label missing")
-    m = re.search(r'class="cart-note cart-note--pts">[\s\S]*?</p>', idx)
-    if not m:
-        fail("index cart-note--pts missing")
-    else:
-        check_loyalty_copy("index cart-note--pts", m.group(0))
+    # cart drawer notes removed (space); loyalty copy remains on commande summary
 
     # sensitive hashes with pass6 override
     sens = json.loads((ROOT/".pass1-backup/sensitive-hashes.json").read_text(encoding="utf-8"))

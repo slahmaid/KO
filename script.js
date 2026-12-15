@@ -728,16 +728,8 @@ function kobgAdSource() {
     btn.addEventListener('click', () => addToCart(btn));
   });
 
-  // Cart drawer: the long loyalty-points text folds into one line; with gloves in the cart, one pair of pads
-  // (in stock, no size to pick) is suggested with a one-tap add.
-  const ptsNote = cartFoot?.querySelector('.cart-note--pts');
-  if (ptsNote) {
-    const det = document.createElement('details');
-    det.className = 'cart-pts';
-    det.innerHTML = `<summary>Points fidélité&nbsp;: ${LOYALTY.reward}&nbsp;DH offerts tous les ${formatDH(LOYALTY.step)}</summary>`;
-    ptsNote.before(det);
-    det.appendChild(ptsNote);
-  }
+  // Cart drawer: with gloves in the cart, one pair of pads (in stock, no size to pick) is suggested
+  // with a one-tap add. Delivery / loyalty / giveaway copy stays on commande — not in the drawer.
   const upsell = document.createElement('div');
   upsell.className = 'cart-upsell';
   upsell.hidden = true;
@@ -3101,7 +3093,7 @@ const kobgEsc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ 
     });
   }
 
-  // ---- « 1 achat = 1 chance »: product page (under add to cart), cart drawer, commande ----
+  // ---- « 1 achat = 1 chance »: product page (under add to cart) + commande (not cart drawer) ----
   const chance = (extra) => {
     const p = document.createElement('p');
     p.className = 'gw-chance' + (extra ? ' ' + extra : '');
@@ -3110,8 +3102,6 @@ const kobgEsc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ 
   };
   const ppAt = document.querySelector('.pp-buy .pp-buy-now-sub') || document.querySelector('.pp-buy .pp-actions');
   if (ppAt) ppAt.after(chance('gw-chance--pp'));
-  const cartCheckout = document.getElementById('cartCheckout');
-  if (cartCheckout) cartCheckout.before(chance('gw-chance--cart'));
   const codDue = document.querySelector('[data-cod="checkout"] .cod-due');
   if (codDue) codDue.after(chance('gw-chance--co'));
 
