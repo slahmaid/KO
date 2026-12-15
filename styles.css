@@ -2190,3 +2190,20 @@ details.v2-acc > summary::after { margin-right: 0; }
 .v4-tile-pic { top: calc(16px + 15px + 27cqw + 6px); bottom: 40px; }
 .v4-tile--alt .v4-tile-pic { top: calc(16px + 15px + 27cqw + 6px); }
 @media (min-width: 900px) { .v4-tile-pic, .v4-tile--alt .v4-tile-pic { top: calc(22px + 15px + 27cqw + 6px); bottom: 48px; } }
+
+/* ---------- visual system: PDP buy + gallery (Task 5) ---------- */
+.pp-stage { background: var(--stage) !important; }
+.pp-thumbs { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.pp-size-btn span { min-height: 44px; height: 48px; }
+.pp-add, .pp-bar-add, .pp-bar-go { background: var(--accent); color: #fff; min-height: 48px; }
+.pp-add:hover, .pp-bar-add:hover, .pp-bar-go:hover { background: var(--accent-ink); }
+.gw-chance--pp {
+  order: 99; margin-top: 4px; margin-bottom: 0;
+  font-size: 12.5px; color: var(--muted); font-weight: 500;
+}
+@media (max-width: 959px) {
+  .pp-buy { gap: 18px; padding-bottom: calc(88px + var(--safe-b)); }
+  .pp-actions { display: flex; flex-direction: column; gap: 10px; }
+  .pp-bar { z-index: 45; }
+  .pp-page .wa-float { bottom: calc(88px + var(--safe-b)); }
+}
