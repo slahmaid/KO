@@ -1715,7 +1715,7 @@ h1, h2, h3, h4 { font-family: var(--display); }
 @keyframes v4pulse { 70% { box-shadow: 0 0 0 8px rgba(215,38,46,0); } 100% { box-shadow: 0 0 0 0 rgba(215,38,46,0); } }
 .v4-tile--cat { aspect-ratio: 4 / 5; padding: 16px; display: flex; flex-direction: column; background: #fff; }
 .v4-tile-k { position: relative; z-index: 3; font-family: var(--display); font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); }
-.v4-tile-word { position: relative; z-index: 3; display: block; margin-top: 4px; font-size: 28cqw; line-height: .82; color: var(--ink); white-space: nowrap; transition: letter-spacing .6s var(--ease); }
+.v4-tile-word { position: relative; z-index: 3; display: block; margin-top: 4px; font-size: 28cqw; line-height: .82; color: var(--ink); white-space: nowrap; }
 .v4-tile--alt .v4-tile-word { font-size: 16cqw; color: var(--accent); }
 /* Same product assets; sit in the band under the word, never covering SAC/SPARRING */
 .v4-tile-pic {
@@ -1727,14 +1727,9 @@ h1, h2, h3, h4 { font-family: var(--display); }
 .v4-tile-pic img {
   width: 100%; height: 100%; object-fit: contain; object-position: center bottom;
   transform: scale(1.12); transform-origin: center bottom;
-  transition: transform .8s var(--ease);
 }
 .v4-tile-go { position: absolute; z-index: 3; left: 16px; bottom: 14px; display: inline-flex; align-items: center; gap: 8px; font-family: var(--display); font-size: 12px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); }
-.v4-tile-go svg { width: 16px; height: 16px; transition: transform .35s var(--ease); }
-.v4-tile--cat:hover .v4-tile-pic img { transform: translateY(-3%) rotate(-2deg) scale(1.16); }
-.v4-tile--cat:hover .v4-tile-word { letter-spacing: .02em; }
-.v4-tile--cat:hover .v4-tile-go svg { transform: translateX(5px); }
-.v4-tile--cat:hover .v4-tile-go { color: var(--accent); }
+.v4-tile-go svg { width: 16px; height: 16px; }
 @media (min-width: 900px) {
   /* Fit brand + frozen lead + CTAs + sac/sparring film in one desktop viewport */
   .hero.v4-hero {
@@ -1765,7 +1760,6 @@ h1, h2, h3, h4 { font-family: var(--display); }
   }
   .v4-tile--alt .v4-tile-pic { top: calc(16px + 12px + 15cqw); }
   .v4-tile-pic img { transform: scale(1.2); transform-origin: center bottom; }
-  .v4-tile--cat:hover .v4-tile-pic img { transform: translateY(-2%) rotate(-2deg) scale(1.24); }
   .v4-tile-go { left: 18px; bottom: 14px; }
   .v4-tile-tag { left: 18px; bottom: 16px; }
 }
