@@ -495,7 +495,7 @@ body.menu-open .burger span:nth-child(3) { top: 21px; transform: rotate(-45deg);
 body.cart-open .wa-float, body.menu-open .wa-float { opacity: 0; pointer-events: none; }
 
 /* ---------- toast ---------- */
-.toast { position: fixed; left: 50%; bottom: calc(24px + var(--safe-b)); translate: -50% 20px; z-index: 90; display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: var(--pill); background: var(--ink); color: #fff; font-size: 14px; font-weight: 500; box-shadow: var(--shadow-2); opacity: 0; pointer-events: none; transition: opacity .25s, translate .25s; max-width: calc(100vw - 32px); }
+.toast { position: fixed; left: 50%; bottom: calc(24px + var(--safe-b)); translate: -50% 20px; z-index: 90; display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: var(--pill); background: var(--ink); color: #fff; font-size: 14px; font-weight: 500; box-shadow: var(--shadow-2); opacity: 0; pointer-events: none; transition: opacity var(--dur) var(--ease), translate var(--dur) var(--ease); max-width: calc(100vw - 32px); }
 .toast.is-visible, .toast.is-on, .toast.show { opacity: 1; translate: -50% 0; pointer-events: auto; }
 .toast svg { width: 18px; height: 18px; flex: none; }
 .toast a { text-decoration: underline; }
@@ -2207,3 +2207,26 @@ details.v2-acc > summary::after { margin-right: 0; }
   .pp-bar { z-index: 45; }
   .pp-page .wa-float { bottom: calc(88px + var(--safe-b)); }
 }
+
+/* ---------- visual system: cart + commande (Task 6) ---------- */
+.cart-foot { gap: 6px; padding: 14px 20px calc(16px + var(--safe-b)); }
+.cart-line { font-size: 14px; }
+.cart-total { padding-top: 6px; margin-top: 2px; }
+.cart-checkout { min-height: 48px; margin-top: 10px; width: 100%; }
+.cart-upsell { margin-bottom: 4px; }
+.qty { height: 40px; min-height: 40px; }
+.qty-btn { width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
+.cod-field input, .cod-field select { min-height: 48px; }
+.cod-submit { width: 100%; min-height: 52px; }
+.co-sum { border-radius: var(--r); }
+@media (max-width: 720px) {
+  .cart-close { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+  .cod-fields { grid-template-columns: 1fr; gap: 14px; }
+}
+
+/* ---------- visual system: motion tokens (Task 7) ---------- */
+.cart-overlay { transition: opacity var(--dur) var(--ease), visibility var(--dur); }
+.cart { transition: transform .35s var(--ease); }
+.toast { transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
+.pp-add, .product-add { transition: background var(--dur) var(--ease), color var(--dur) var(--ease), transform var(--dur) var(--ease); }
+.pp-bar { transition: transform var(--dur) var(--ease); }
