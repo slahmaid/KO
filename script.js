@@ -296,9 +296,19 @@ function kobgAdSource() {
     dropToggle.setAttribute('aria-expanded', String(open));
   }
 
+  // sticky header: compact frosted state once the page has scrolled
+  const header = document.querySelector('.header');
+  // sheet height = pixels under the sticky header (gw-bar shifts header.bottom at scrollY=0)
+  function syncMenuHeight() {
+    if (!header) return;
+    const h = Math.max(0, Math.round(window.innerHeight - header.getBoundingClientRect().bottom));
+    document.documentElement.style.setProperty('--menu-h', h + 'px');
+  }
+
   function setMenu(open) {
     if (!burger || !nav) return;
     if (open) {
+      syncMenuHeight();
       // it opens with the collection tiles showing, laid out before it fades in
       // so the expand animation doesn't play on top of the entrance
       nav.classList.add('is-instant');
@@ -312,21 +322,24 @@ function kobgAdSource() {
     burger.setAttribute('aria-expanded', String(open));
     burger.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir le menu');
     document.body.classList.toggle('menu-open', open);
+    if (!open) document.documentElement.style.removeProperty('--menu-h');
+    else syncMenuHeight();
     lenisSync();
     behindMenu.forEach((el) => { el.inert = open; });
     syncVideo();
   }
 
-  // sticky header: compact frosted state once the page has scrolled
-  const header = document.querySelector('.header');
   let headerTick = false;
   const syncHeader = () => {
     headerTick = false;
     if (header) header.classList.toggle('is-scrolled', window.scrollY > 8);
+    if (isMenuOpen()) syncMenuHeight();
   };
   window.addEventListener('scroll', () => {
     if (!headerTick) { headerTick = true; requestAnimationFrame(syncHeader); }
   }, { passive: true });
+  window.addEventListener('resize', () => { if (isMenuOpen()) syncMenuHeight(); }, { passive: true });
+  window.visualViewport?.addEventListener('resize', () => { if (isMenuOpen()) syncMenuHeight(); });
   syncHeader();
 
   if (burger) burger.addEventListener('click', (e) => {

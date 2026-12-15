@@ -2055,19 +2055,25 @@ details.v2-acc > summary::after { margin-right: 0; }
   .header:has(.search:focus-within) .cart-btn, .header:has(.search.is-open) .cart-btn { visibility: hidden; }
 }
 
-/* mobile menu: one viewport, no scroll — scale type/padding with svh; cart stays borderless */
+/* mobile menu: height = space under sticky header (JS sets --menu-h). Fixed positioning
+   can't be used: .header backdrop-filter makes fixed children resolve against the header
+   box, so the sheet collapses. 100dvh - --hdr overshoots when gw-bar offsets the header.
+   overflow-y:auto so a short viewport never traps touch. Cart stays borderless. */
 @media (max-width: 1180px), (max-aspect-ratio: 4/5) {
+  body.menu-open .nav {
+    height: var(--menu-h, calc(100dvh - 100%));
+    max-height: var(--menu-h, calc(100dvh - 100%));
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
   .nav {
-    height: calc(100svh - var(--hdr));
-    max-height: calc(100svh - var(--hdr));
-    height: calc(100dvh - var(--hdr));
-    max-height: calc(100dvh - var(--hdr));
-    overflow: hidden;
     padding: clamp(4px, 1vh, 10px) 16px calc(10px + var(--safe-b));
     gap: 0;
   }
   .nav > .nav-drop,
-  .nav > a.nav-link { flex: 0 1 auto; min-height: 0; }
+  .nav > a.nav-link { flex: 0 0 auto; }
   .nav .nav-link {
     font-size: clamp(18px, 4.6svh, 32px);
     font-size: clamp(18px, 4.6dvh, 32px);
