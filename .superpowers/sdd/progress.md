@@ -1,5 +1,16 @@
-# SDD progress — compte live tracking
+﻿# SDD progress — mobile visual system
+Plan: docs/superpowers/plans/2026-12-15-mobile-visual-system.md
+Started: 2026-12-15
 
-- Task 1: complete (inline; subagents unavailable — usage limit). account.js rail + mapping. Mapping sanity `1 2 3 -2`. No customer Ozon markup.
-- Task 2: complete. styles.css `.acct-track`; `.acct-ozon*` removed; `build-min.js` OK.
-- Task 3: partial — greps + admin still has Ozon; full browser smoke left to founder on /compte.
+| Task | Status | Notes |
+|------|--------|-------|
+| 1 Design tokens | DONE | ease/dur/stage; assert-visual-tokens.js |
+| 2 Chrome / menu | pending | |
+| 3 Home composition | pending | |
+| 4 Shop cards | pending | |
+| 5 PDP | pending | |
+| 6 Cart + commande | pending | |
+| 7 Motion | pending | |
+| 8 Verify + push | pending | |
+
+Mode: executing-plans (inline; subagents usage-limited)
