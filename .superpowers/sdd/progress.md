@@ -4,13 +4,13 @@ Started: 2026-12-15
 
 | Task | Status | Notes |
 |------|--------|-------|
-| 1 Design tokens | DONE | ease/dur/stage; assert-visual-tokens.js |
-| 2 Chrome / menu | DONE | 44px taps; search leaves burger; menu-h smoke OK |
-| 3 Home composition | DONE | lead frozen; brand-first mobile fold |
-| 4 Shop cards | pending | |
+| 1 Design tokens | DONE | |
+| 2 Chrome / menu | DONE | |
+| 3 Home composition | DONE | |
+| 4 Shop cards | DONE | touch add + filter sheet |
 | 5 PDP | pending | |
 | 6 Cart + commande | pending | |
 | 7 Motion | pending | |
 | 8 Verify + push | pending | |
 
-Mode: executing-plans (inline; subagents usage-limited)
+Mode: executing-plans (inline)
