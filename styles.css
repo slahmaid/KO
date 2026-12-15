@@ -160,7 +160,7 @@ body.menu-open .burger span:nth-child(3) { top: 21px; transform: rotate(-45deg);
   :root { --hdr: 60px; }
   .header { position: sticky; }
   .bar { grid-template-columns: 44px auto 1fr auto; gap: 6px; padding: 0 10px; }
-  .burger, .cart-btn, .acct-btn, .search {
+  .burger, .cart-btn, .acct-btn {
     display: grid; place-items: center;
     width: 44px; height: 44px; min-width: 44px; min-height: 44px;
   }
@@ -168,9 +168,13 @@ body.menu-open .burger span:nth-child(3) { top: 21px; transform: rotate(-45deg);
   .bar-logo { justify-self: start; }
   .bar-logo img { height: 28px; }
   .bar-actions { justify-self: end; gap: 0; }
-  .search { padding: 0; justify-content: center; background: none; }
+  .search {
+    display: flex; align-items: center; justify-content: center;
+    width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+    padding: 0; background: none; overflow: hidden;
+  }
   .search input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-  .search svg { width: 21px; height: 21px; color: var(--ink); }
+  .search svg { width: 21px; height: 21px; color: var(--ink); flex: none; }
   .nav { position: absolute; left: 0; right: 0; top: 100%; height: calc(100dvh - 100%); max-height: calc(100dvh - var(--hdr));
     display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0;
     padding: 12px 20px calc(20px + var(--safe-b)); background: #fff; overflow-y: auto; overscroll-behavior: contain;
@@ -201,16 +205,25 @@ body.menu-open .burger span:nth-child(3) { top: 21px; transform: rotate(-45deg);
 }
 @media (max-width: 1180px), (max-aspect-ratio: 4/5) {
   .header .search { position: relative; }
-  /* Expand over logo/actions only — leave burger tappable on the left */
+  /* Expand over logo/actions only — leave burger tappable; flex row keeps icon+text centered */
   .header .search.is-open, .header .search:focus-within {
+    display: flex; align-items: center; justify-content: flex-start; gap: 10px;
     position: absolute; left: 60px; right: 10px; top: 50%; translate: 0 -50%;
-    width: auto; height: 46px; min-height: 44px; padding: 0 16px; justify-content: flex-start;
-    background: #fff; border-color: var(--ink); z-index: 5; box-shadow: 0 0 0 6px #fff;
+    width: auto; height: 44px; min-height: 44px; max-height: 44px;
+    padding: 0 14px; overflow: hidden;
+    background: #fff; border: 1.5px solid var(--ink); border-radius: 999px;
+    z-index: 80; box-shadow: 0 0 0 4px #fff, 0 0 0 7px rgba(215, 38, 46, .16);
   }
   .header .burger { position: relative; z-index: 6; }
-  .header .search.is-open input, .header .search:focus-within input { position: static; opacity: 1; width: 100%; height: auto; cursor: text; }
-  .header .search.is-open svg, .header .search:focus-within svg { color: var(--muted); width: 18px; height: 18px; }
-  .search-panel { left: 10px !important; right: 10px !important; width: auto !important; }
+  .header .search.is-open input, .header .search:focus-within input {
+    position: static; opacity: 1; flex: 1 1 auto; min-width: 0;
+    width: auto; height: 100%; line-height: 44px; padding: 0; margin: 0;
+    cursor: text; font-size: 15px; font-stretch: 100%; letter-spacing: .04em;
+  }
+  .header .search.is-open svg, .header .search:focus-within svg {
+    color: var(--muted); width: 18px; height: 18px; flex: none; align-self: center;
+  }
+  .search-panel { left: 10px !important; right: 10px !important; width: auto !important; top: calc(100% + 8px); }
 }
 
 /* ---------- home hero (v2) ---------- */
@@ -2059,9 +2072,18 @@ details.v2-acc > summary::after { margin-left: auto; flex: none; }
   .header .search input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
   .header .search svg { width: 20px; height: 20px; color: var(--ink); }
   .header .search:hover { background: var(--surface); }
-  .header .search:focus-within, .header .search.is-open { position: absolute; right: calc(var(--g) + 96px); top: 50%; translate: 0 -50%; width: min(360px, 40vw); padding: 0 16px; justify-content: flex-start; background: #fff; border: 1px solid var(--ink); z-index: 5; box-shadow: 0 0 0 8px #fff; }
-  .header .search:focus-within input, .header .search.is-open input { position: static; opacity: 1; width: 100%; height: auto; cursor: text; }
-  .header .search:focus-within svg, .header .search.is-open svg { color: var(--muted); width: 18px; height: 18px; }
+  .header .search:focus-within, .header .search.is-open {
+    display: flex; align-items: center; justify-content: flex-start; gap: 10px;
+    position: absolute; right: calc(var(--g) + 96px); top: 50%; translate: 0 -50%;
+    width: min(360px, 40vw); height: 44px; max-height: 44px; padding: 0 14px; overflow: hidden;
+    background: #fff; border: 1.5px solid var(--ink); border-radius: 999px; z-index: 5;
+    box-shadow: 0 0 0 4px #fff, 0 0 0 7px rgba(215, 38, 46, .16);
+  }
+  .header .search:focus-within input, .header .search.is-open input {
+    position: static; opacity: 1; flex: 1 1 auto; min-width: 0; height: 100%; line-height: 44px;
+    width: auto; padding: 0; cursor: text;
+  }
+  .header .search:focus-within svg, .header .search.is-open svg { color: var(--muted); width: 18px; height: 18px; flex: none; }
 }
 
 /* active filter chip: always white on ink (beats the older 1024px+ rules) */
@@ -2160,12 +2182,10 @@ details.v2-acc > summary::after { margin-right: 0; }
 /* tilted band: enough room above and below for the corners at very wide screens */
 .v4-marquee, .marquee.pp-marquee { padding: max(34px, 2.3vw) 0; }
 
-/* expanded search field: one clear pill (the form carries the focus ring, not the bare input) */
+/* expanded search: focus ring on the pill (mobile open state rules above own the layout) */
 .header .search input:focus, .header .search input:focus-visible { outline: none; box-shadow: none; }
-.header .search:focus-within { box-shadow: 0 0 0 3px rgba(225, 29, 46, .18); }
-@media (max-width: 1180px), (max-aspect-ratio: 4/5) {
-  .header .search:focus-within, .header .search.is-open { z-index: 80; height: 48px; padding: 0 16px; justify-content: flex-start; gap: 10px; background: #fff; border: 1.5px solid var(--ink); border-radius: 999px; }
-  .header .search:focus-within input, .header .search.is-open input { position: static; opacity: 1; width: 100%; height: auto; cursor: text; }
+@media (min-width: 1181px) and (min-aspect-ratio: 4/5) {
+  .header .search:focus-within { box-shadow: 0 0 0 3px rgba(215, 38, 46, .18); }
 }
 
 @media (max-width: 1180px), (max-aspect-ratio: 4/5) {
@@ -2200,7 +2220,10 @@ details.v2-acc > summary::after { margin-right: 0; }
   }
   .nav .nav-num { width: 26px; font-size: clamp(9px, 1.4svh, 12px); margin-top: .2em; }
   .drop-toggle { width: 44px; height: 44px; min-width: 44px; min-height: 44px; flex: none; }
-  .burger, .cart-btn, .acct-btn, .search {
+  .burger, .cart-btn, .acct-btn {
+    width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+  }
+  .header .search:not(.is-open):not(:focus-within) {
     width: 44px; height: 44px; min-width: 44px; min-height: 44px;
   }
   .nav-promo-go { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
