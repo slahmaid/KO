@@ -65,7 +65,13 @@ const signed = (buf) => [...buf].map((b) => (b > 127 ? b - 256 : b));
 
 function makeEnv(opts = {}) {
   const env = { mails: [], logs: [], fetchFail: !!opts.fetchFail, catalogText: opts.catalogText, now: null,
-    mailQuota: opts.mailQuota != null ? opts.mailQuota : 100, lock: { busy: false, held: false, taken: 0 }, guard: null };
+    mailQuota: opts.mailQuota != null ? opts.mailQuota : 100, lock: { busy: false, held: false, taken: 0 }, guard: null,
+    // Ozon Express mock knobs (UrlFetchApp intercepts api.ozonexpress.ma)
+    ozonFail: !!opts.ozonFail, ozonHttp: opts.ozonHttp || 0, ozonBody: opts.ozonBody,
+    ozonCitiesText: opts.ozonCitiesText, ozonShipText: opts.ozonShipText, ozonTrackText: opts.ozonTrackText,
+    ozonTracking: opts.ozonTracking, ozonLastStatut: opts.ozonLastStatut,
+    fetchFailHost: opts.fetchFailHost, capiFail: !!opts.capiFail,
+  };
   const sheets = {};
   const book = {
     getSheetByName: (n) => sheets[n] || null,
@@ -140,6 +146,42 @@ function makeEnv(opts = {}) {
           if (env.capiFail) throw new Error('Meta unreachable');
           (env.capi = env.capi || []).push({ url: String(url), opts: opts, body: JSON.parse(opts.payload) });
           return { getResponseCode: () => 200, getContentText: () => '{"events_received":1}' };
+        }
+        // Ozon Express merchant API
+        if (String(url).indexOf('api.ozonexpress.ma') >= 0) {
+          if (env.ozonFail) throw new Error('Ozon unreachable');
+          (env.ozon = env.ozon || []).push({ url: String(url), opts: opts || {} });
+          const u = String(url);
+          if (env.ozonHttp) {
+            return { getResponseCode: () => env.ozonHttp, getContentText: () => env.ozonBody || '{"error":"fail"}' };
+          }
+          if (/\/city(?:ies)?(?:\?|$)/.test(u) || /\/city$/.test(u) || /\/cities$/.test(u)) {
+            const body = env.ozonCitiesText != null ? env.ozonCitiesText
+              : JSON.stringify({ CITIES: { 10: { ID: '10', NAME: 'Casablanca' }, 20: { ID: '20', NAME: 'Rabat' }, 30: { ID: '30', NAME: 'Marrakech' } } });
+            return { getResponseCode: () => 200, getContentText: () => body };
+          }
+          if (u.indexOf('/add-parcel') >= 0) {
+            const body = env.ozonShipText != null ? env.ozonShipText
+              : JSON.stringify({ 'ADD-PARCEL': { RESULT: 'SUCCESS', 'TRACKING-NUMBER': env.ozonTracking || 'MRKTEST123456AB' } });
+            return { getResponseCode: () => 200, getContentText: () => body };
+          }
+          if (u.indexOf('/tracking') >= 0) {
+            const body = env.ozonTrackText != null ? env.ozonTrackText : JSON.stringify({
+              CHECK_API: { RESULT: 'SUCCESS', MESSAGE: 'Valide API Key' },
+              TRACKING: {
+                'TRACKING-NUMBER': env.ozonTracking || 'MRKTEST123456AB',
+                RESULT: 'SUCCESS',
+                HISTORY: {
+                  1: { STATUT: 'Nouveau Colis', TIME_STR: '2026-12-01 10:00', COMMENT: '' },
+                  2: { STATUT: 'Ramassé', TIME_STR: '2026-12-01 14:00', COMMENT: '' },
+                  3: { STATUT: env.ozonLastStatut || 'Expédié', TIME_STR: '2026-12-02 09:00', COMMENT: '' },
+                },
+                LAST_TRACKING: { STATUT: env.ozonLastStatut || 'Expédié', TIME_STR: '2026-12-02 09:00', COMMENT: '' },
+              },
+            });
+            return { getResponseCode: () => 200, getContentText: () => body };
+          }
+          return { getResponseCode: () => 404, getContentText: () => '{"error":"unknown ozon path"}' };
         }
         if (env.fetchFail) throw new Error('DNS error');
         if (env.fetchFailHost && String(url).indexOf(env.fetchFailHost) >= 0) throw new Error('Address unavailable: ' + url);

@@ -25,14 +25,17 @@
 // Set (task 38) to the shop's Apps Script web app: every order, from any host (localhost too), is REALLY sent.
 // If emptied: real visitors get "Commande indisponible pour le moment" and NO order is taken; only on
 // localhost / 127.0.0.1 or with ?test=1 is a success then SIMULATED (labelled on merci, nothing sent).
-const ORDER_ENDPOINT = 'https://script.google.com/macros/s/AKfycbzlxT2m1l9jRQZQYQeIqsGXkxUw0GgKvOhk05uxn-eQwuQ4SzFYbBzZDWkN1MLoBUY42w/exec';
+// REDESIGN LAB ONLY — must NEVER point at the live knockoutboxinggear.com Apps Script.
+// New Sheet + Apps Script for knockoutboxing.ma (see _ops/REDESIGN-SEPARATE.md).
+const ORDER_ENDPOINT = 'https://script.google.com/macros/s/AKfycbznDfE3U6c0lvF5lXAfAQfbH2OqjDknzd0E0bIr7Uyc-9jdfePi9JMiwpX_OhmtpfkxFg/exec';
 const ORDER_ENDPOINT_FORMAT = 'json';   // 'json' = JSON text body (Apps Script) · 'form' = form-encoded (Formspree)
 // WhatsApp number used by the CONTACT links only (footer, FAQ, contact page). Orders never go through WhatsApp.
 // International format, digits only: country code + number, e.g. '2126XXXXXXXX' (Morocco) or '1XXXXXXXXXX' (Canada/US).
 // Change it here (this one line) and the buttons update everywhere. Empty: every WhatsApp button stays HIDDEN on the whole site.
 const WHATSAPP_NUMBER = '212691940422';
-const CART_STORAGE_KEY = 'kobg-cart-v1';
-const PROMO_STORAGE_KEY = 'kobg-promo-v1';   // the promo-code feature was removed: this old key is only cleared
+// Storage keys are redesign-prefixed so a browser that also visits the live shop never mixes carts / sessions.
+const CART_STORAGE_KEY = 'kobg-redesign-cart-v1';
+const PROMO_STORAGE_KEY = 'kobg-redesign-promo-v1';   // the promo-code feature was removed: this old key is only cleared
 // Delivery: free for every order (no minimum).
 const SHIPPING_FEE = 0;
 const FREE_SHIPPING_FROM = 2000;
@@ -53,7 +56,7 @@ const GIVEAWAY = {
   ig: 'https://instagram.com/knockoutboxing.gear',
   handle: '@knockoutboxing.gear',
   rules: 'reglement-tirage-rb10',
-  barKey: 'kobg-gw-bar-v1',                       // localStorage: top bar closed by the visitor (comes back after 3 days)
+  barKey: 'kobg-redesign-gw-bar-v1',              // localStorage: top bar closed by the visitor (comes back after 3 days)
 };
 const GW_END = Date.parse(GIVEAWAY.end);
 const kobgGwOn = () => Date.now() < GW_END;
@@ -146,7 +149,7 @@ function kobgPxCustom(event, params) {
     fbq('trackCustom', event, params || {});
   } catch (err) { /* pixel blocked */ }
 }
-const AD_SRC_KEY = 'kobg-adsrc-v1';
+const AD_SRC_KEY = 'kobg-redesign-adsrc-v1';
 const AD_SRC_DAYS = 7;
 function kobgAdSource() {
   try {
@@ -879,7 +882,7 @@ function kobgAdSource() {
     || new URLSearchParams(location.search).get('test') === '1';
   // window.KOBG_ORDER_ENDPOINT (tests): overrides ORDER_ENDPOINT; '' forces the no-endpoint path.
   const orderEndpoint = () => String(('KOBG_ORDER_ENDPOINT' in window ? window.KOBG_ORDER_ENDPOINT : ORDER_ENDPOINT) || '').trim();
-  const LAST_ORDER_KEY = 'kobg-last-order';
+  const LAST_ORDER_KEY = 'kobg-redesign-last-order';
   const normPhone = (v) => String(v || '').replace(/[\s.\-()/]/g, '');
   const phoneOK = (v) => /^(?:(?:\+|00)?212|0)[67]\d{8}$/.test(normPhone(v));
   const phoneLocal = (v) => normPhone(v).replace(/^(?:\+|00)?212/, '0');          // +212612345678 -> 0612345678
@@ -966,7 +969,7 @@ function kobgAdSource() {
   // The session token lives in localStorage ("Rester connecté") or sessionStorage (this tab only).
   // Signed in: the header icon gets a dot, order forms are pre-filled and orders are linked to the account.
   // =========================================================
-  const ACCT_KEY = 'kobg-account-v1';
+  const ACCT_KEY = 'kobg-redesign-account-v1';
   const ACCT_TOKEN = /^k1\.[A-Za-z0-9_-]{43}$/;
   const acctStores = () => { const s = []; try { s.push(localStorage, sessionStorage); } catch (err) { /* storage blocked */ } return s; };
   const acctStore = {

@@ -1,15 +1,17 @@
-/* Knockout Boxing Gear — commandes (paiement à la livraison) + API du panneau admin (admin).
-   Google Apps Script web app, rattaché au Google Sheet des commandes. Mise en place : _ops/README.md.
+/* KOBG REDESIGN LAB — commandes (COD) + API du panneau /admin-redesign (+ Ozon Express).
+   !! ISOLATION !! This file must be pasted ONLY into a NEW Apps Script project bound to a NEW
+   Google Sheet created for the redesign. NEVER paste it into the live knockoutboxinggear.com
+   Apps Script / sheet, or production orders will mix with lab data.
+   Setup: _ops/REDESIGN-SEPARATE.md (then _ops/README.md for feature details).
 
    Propriétés du script (Paramètres du projet › Propriétés du script) :
-     ADMIN_KEY       clé du panneau admin, 12 caractères minimum (ou lancez generateAdminKey() une fois)
-     NOTIFY_EMAIL    facultatif : remplace l'adresse qui reçoit un e-mail à chaque nouvelle commande
-                     (par défaut : constante NOTIFY_EMAIL ci-dessous, info@knockoutboxinggear.com)
+     ADMIN_KEY       clé du panneau /admin-redesign, 12 caractères minimum (generateAdminKey())
+     NOTIFY_EMAIL    facultatif : e-mail des alertes commande (défaut : constante ci-dessous)
      SPREADSHEET_ID  facultatif : seulement si le script n'est PAS ouvert depuis le Google Sheet
-     META_CAPI_TOKEN facultatif : jeton « API Conversions » du Meta Pixel (Gestionnaire d'évènements › Paramètres ›
-                     API Conversions › Générer un jeton). Présent : chaque commande est aussi signalée à Meta par le
-                     serveur (évènement Purchase, même identifiant que celui du navigateur : compté une seule fois).
-     META_TEST_CODE  facultatif : code « Tester les évènements » (TEST12345), le temps de vérifier ; à retirer ensuite
+     OZON_CUSTOMER_ID  identifiant client Ozon Express (Compte › API)
+     OZON_API_KEY      clé API Ozon Express — jamais dans les fichiers du site
+     META_CAPI_TOKEN facultatif : jeton API Conversions Meta (même pixel META_PIXEL_ID / assets/meta-pixel.js)
+     META_TEST_CODE  facultatif : code « Tester les évènements »
 
    Security model (the site is static, so everything that matters is enforced here):
    - prices, discount and delivery are RE-COMPUTED from the catalog the site publishes
@@ -25,12 +27,15 @@
      written only here, under the script lock; points used at checkout are checked against it
      (never the browser's figure), credited / reverted / refunded when the admin changes a status. */
 
-// ===================== CONFIG =====================
-const VERSION = '2026-12-05.1';
-const SITE_URL = 'https://knockoutboxinggear.com/';             // where the shop is published (custom domain, served at the root)
-const CATALOG_URL = SITE_URL + 'assets/search-index.js';         // source of truth for prices and sizes
-// same file read from the GitHub repo when the site can't be reached from Google's servers ('' = no backup)
-const CATALOG_BACKUP_URL = 'https://raw.githubusercontent.com/slahmaid/KOBG/main/assets/search-index.js';
+// ===================== CONFIG (REDESIGN LAB) =====================
+const VERSION = '2026-12-15.redesign.1';
+const PROJECT = 'kobg-redesign';                                   // label in logs / health check — not the live shop
+// Public URL of THIS redesign (knockoutboxing.ma). Password-reset e-mails and catalog fetch use this.
+// Do not point this at knockoutboxinggear.com — that is the separate original shop.
+const SITE_URL = 'https://knockoutboxing.ma/';
+const CATALOG_URL = SITE_URL ? (SITE_URL + 'assets/search-index.js') : '';
+// Backup catalog URL for THIS redesign repo only ('' = no backup; do not use the live KOBG raw URL)
+const CATALOG_BACKUP_URL = '';
 let catalogErr_ = [], catalogFrom_ = '';                          // last read: what failed, which address worked (for setup's log)
 // keep these three in sync with the CONFIG block of script.js
 const PROMO_CODES = {};                                         // promo codes removed (the 10 % KOBG26 code no longer exists); any code sent is refused
@@ -39,11 +44,20 @@ const FREE_SHIPPING_FROM = 2000;                                 // unused while
 // loyalty programme (also in the CONFIG block of script.js): 1 point = 1 DH off a future order;
 // every full LOYALTY.step DH actually paid on delivered orders (cumulative, the remainder carries over) earns LOYALTY.reward points
 const LOYALTY = { step: 1500, reward: 50 };
-// Meta Conversions API (server-side Purchase). Same pixel as assets/meta-pixel.js; off until META_CAPI_TOKEN is set.
+// Meta Conversions API — same pixel as assets/meta-pixel.js (browser + server Purchase, deduped by order id).
+// Off until META_CAPI_TOKEN is set in Script Properties.
 const META_PIXEL_ID = '1671515294502023';
 const META_GRAPH_VERSION = 'v23.0';
-// address that gets an e-mail for every new order (a NOTIFY_EMAIL Script Property, if set, replaces it; '' = no e-mail)
-const NOTIFY_EMAIL = 'info@knockoutboxinggear.com';
+// Order-alert inbox (override with Script Property NOTIFY_EMAIL). '' = no e-mail until you set one.
+const NOTIFY_EMAIL = '';
+// Ozon Express (COD carrier). Credentials live in Script Properties; public track page for customers.
+const OZON_API = 'https://api.ozonexpress.ma/customers/';
+const OZON_TRACK_URL = 'https://ozonexpress.ma/';
+const OZON = {
+  cityCacheSec: 86400,           // city list TTL in CacheService
+  trackMinSec: 900,              // min seconds between automatic polls of the same tracking number
+  adresse: 200, tracking: 40, hist: 40,
+};
 // ==================================================
 
 const TZ = 'Africa/Casablanca';
@@ -59,6 +73,12 @@ const ADMIN_COLS = {
   note: ['Note interne', 'note', 'notes'],
   maj: ['Mis à jour le', 'mise a jour', 'maj', 'modifie le'],
   hist: ['Historique', 'history'],
+  tracking: ['Tracking', 'n tracking', 'numero tracking', 'suivi ozon'],
+  adresse: ['Adresse livraison', 'adresse de livraison', 'adresse livraison'],
+  ozonVille: ['Ozon ville', 'ville ozon', 'ozon city'],
+  ozonStatut: ['Ozon statut', 'statut ozon'],
+  ozonSuivi: ['Ozon suivi', 'suivi transporteur', 'historique ozon'],
+  ozonMaj: ['Ozon maj', 'ozon mis a jour', 'maj ozon'],
 };
 const LIMITS = {
   body: 32 * 1024, lines: 30, qty: 99, units: 200,
@@ -72,7 +92,7 @@ const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 // ---------- entry points ----------
 function doGet() {
-  return ok_({ service: 'kobg-orders' });
+  return ok_({ service: 'kobg-redesign-orders', project: PROJECT });
 }
 
 function doPost(e) {
@@ -391,6 +411,9 @@ function leadsOrdered_(ss, tel, orderId) {
 function capi_(reply, f, b) {
   try {
     const props = PropertiesService.getScriptProperties();
+    // Script Property META_PIXEL_ID overrides the constant if you ever need a different pixel
+    const pixel = String(props.getProperty('META_PIXEL_ID') || META_PIXEL_ID || '').trim();
+    if (!pixel) return;
     const token = props.getProperty('META_CAPI_TOKEN');
     if (!token) return;
     const px = b.px && typeof b.px === 'object' ? b.px : {};
@@ -408,7 +431,8 @@ function capi_(reply, f, b) {
     if (fbc) user.fbc = fbc;
     const ua = clean_(px.ua, 400);
     if (ua) user.client_user_agent = ua;
-    const page = typeof b.page === 'string' && b.page.indexOf(SITE_URL) === 0 ? b.page.slice(0, 300) : SITE_URL;
+    const site = siteUrl_();
+    const page = typeof b.page === 'string' && site && b.page.indexOf(site) === 0 ? b.page.slice(0, 300) : site;
     const ev = {
       event_name: 'Purchase', event_time: Math.floor(Date.now() / 1000), event_id: reply.orderId,
       action_source: 'website', event_source_url: page, user_data: user,
@@ -421,7 +445,7 @@ function capi_(reply, f, b) {
     const body = { data: [ev] };
     const test = props.getProperty('META_TEST_CODE');
     if (test) body.test_event_code = test;
-    const res = UrlFetchApp.fetch('https://graph.facebook.com/' + META_GRAPH_VERSION + '/' + META_PIXEL_ID + '/events', {
+    const res = UrlFetchApp.fetch('https://graph.facebook.com/' + META_GRAPH_VERSION + '/' + pixel + '/events', {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true,
       headers: { Authorization: 'Bearer ' + token }, payload: JSON.stringify(body),
     });
@@ -480,6 +504,17 @@ function totals_(sub, promoCode) {
 
 // ---------- catalog (prices the site publishes) ----------
 // { id: [price, [sizes], name, colour] }, cached 10 min; the last good copy is kept in case the site is unreachable
+function siteUrl_() {
+  const fromProp = String(PropertiesService.getScriptProperties().getProperty('SITE_URL') || '').trim();
+  const base = (fromProp || SITE_URL || '').trim();
+  return base ? (base.replace(/\/?$/, '/')) : '';
+}
+function catalogUrls_() {
+  const props = PropertiesService.getScriptProperties();
+  const site = siteUrl_();
+  const backup = String(props.getProperty('CATALOG_BACKUP_URL') || CATALOG_BACKUP_URL || '').trim();
+  return [site ? site + 'assets/search-index.js' : '', backup].filter(Boolean);
+}
 function catalog_() {
   const cache = CacheService.getScriptCache();
   const hit = cache.get('catalog');
@@ -488,8 +523,8 @@ function catalog_() {
   let cat = null;
   catalogErr_ = [];
   catalogFrom_ = '';
-  // the site first, then the same file straight from the GitHub repo (when the site refuses Google's servers)
-  for (const url of [CATALOG_URL, CATALOG_BACKUP_URL]) {
+  // redesign site first (SITE_URL constant or Script Property), then optional backup URL — never auto-fetch the live shop
+  for (const url of catalogUrls_()) {
     if (!url) continue;
     try {
       const res = UrlFetchApp.fetch(url + '?v=' + Date.now(), { muteHttpExceptions: true, followRedirects: true });
@@ -533,7 +568,8 @@ function parseCatalog_(text) {
 // ---------- admin ----------
 function admin_(b, ctx) {
   const action = String(b.action);
-  if (['auth', 'list', 'stats', 'update', 'points', 'points_adjust', 'clients', 'client'].indexOf(action) < 0) return fail_('bad_action');
+  if (['auth', 'list', 'stats', 'update', 'points', 'points_adjust', 'clients', 'client',
+    'ozon_cities', 'ozon_ship', 'ozon_link', 'ozon_track'].indexOf(action) < 0) return fail_('bad_action');
   const props = PropertiesService.getScriptProperties();
   const key = props.getProperty('ADMIN_KEY') || '';
   if (!key) return fail_('no_admin_key', { reason: 'missing', min: LIMITS.adminKeyMin });
@@ -569,6 +605,10 @@ function admin_(b, ctx) {
   if (action === 'points_adjust') return adjustPoints_(b);
   if (action === 'clients') return adminClients_();
   if (action === 'client') return adminClient_(b);
+  if (action === 'ozon_cities') return ozonCities_();
+  if (action === 'ozon_ship') return ozonShip_(b);
+  if (action === 'ozon_link') return ozonLink_(b);
+  if (action === 'ozon_track') return ozonTrack_(b);
   const orders = readOrders_();
   const now = Date.now();
   if (action === 'stats') {
@@ -659,6 +699,7 @@ function toOrder_(v, row, gest, ex, L) {
   const d = asDate_(v[0]);
   const client = ex && ex.acct ? str_(v[ex.acct - 1]) : '';
   const mine = L && client ? orderPoints_(L, id) : null;
+  const g = gest || {};
   return {
     client: client, points: ex && ex.pts ? num_(v[ex.pts - 1]) : 0, pointsEarned: mine ? mine.earned : 0,
     source: ex && ex.src ? str_(v[ex.src - 1]) : '',
@@ -667,7 +708,10 @@ function toOrder_(v, row, gest, ex, L) {
     nom: str_(v[2]), tel: tel_(v[3]), ville: str_(v[4]), articles: list_(v[5]), taille: list_(v[6]), couleur: list_(v[7]),
     nb: num_(v[8]), sousTotal: num_(v[9]), promo: str_(v[10]), remise: num_(v[11]), livraison: num_(v[12]), total: num_(v[13]),
     statut: gest && STATUSES.indexOf(gest.statut) >= 0 ? gest.statut : 'Nouvelle',
-    note: gest ? gest.note : '', maj: gest ? gest.maj : '', hist: gest ? gest.hist : [],
+    note: g.note || '', maj: g.maj || '', hist: g.hist || [],
+    tracking: g.tracking || '', adresse: g.adresse || '', ozonVille: g.ozonVille || '',
+    ozonStatut: g.ozonStatut || '', ozonSuivi: g.ozonSuivi || [], ozonMaj: g.ozonMaj || '',
+    ozonUrl: g.tracking ? OZON_TRACK_URL : '',
   };
 }
 
@@ -744,7 +788,7 @@ function account_(b) {
   }
   if (a === 'update_profile') return updateProfile_(s, b);
   if (a === 'change_password') return changePassword_(s, b);
-  if (a === 'my_orders') return ok_({ orders: myOrders_(s.user.id) });
+  if (a === 'my_orders') return ok_({ orders: myOrders_(s.user.id, true) });
   return fail_('bad_action');
 }
 
@@ -885,7 +929,7 @@ function resetRequest_(b) {
   sweep_(props, (k2, v) => k2.indexOf('rst:') === 0 && v.u === user.id);     // only the newest link works
   const token = 'k1.' + rand_();
   props.setProperty('rst:' + sha_(token), JSON.stringify({ u: user.id, exp: Date.now() + ACCT.reset * 1000 }));
-  const link = SITE_URL + 'compte#reset=' + token;
+  const link = siteUrl_() + 'compte#reset=' + token;
   try {
     MailApp.sendEmail({
       to: user.email,
@@ -897,7 +941,7 @@ function resetRequest_(b) {
         'Ouvrez ce lien pour choisir un nouveau mot de passe (valable 1 heure, une seule fois) :', '',
         link, '',
         'Vous n’êtes pas à l’origine de cette demande ? Ignorez cet e-mail : votre mot de passe reste inchangé.', '',
-        'Knockout Boxing Gear · ' + SITE_URL,
+        'Knockout Boxing Gear (redesign lab) · ' + siteUrl_(),
       ].join('\n'),
     });
   } catch (e) {
@@ -946,7 +990,8 @@ function setPassword_(user, pw) {
 }
 
 // orders placed while signed in, newest first, with the status the team set in "Gestion"
-function myOrders_(uid) {
+// refresh=true: poll Ozon for stale tracking (rate-limited) so the customer sees a fresh status
+function myOrders_(uid, refresh) {
   const ss = book_();
   const sh = ss.getSheetByName(SHEET_ORDERS);
   if (!sh || sh.getLastRow() < 2) return [];
@@ -960,7 +1005,10 @@ function myOrders_(uid) {
     if (str_(v[col - 1]) !== uid) return;
     const id = str_(v[1]);
     if (!id) return;
-    const gest = g.byId[id];
+    let gest = g.byId[id];
+    if (refresh && gest && gest.tracking) {
+      try { ozonRefreshIfStale_(ss, g, gest, v, ex, L); gest = g.byId[id] || gest; } catch (e) { /* keep cached */ }
+    }
     const d = asDate_(v[0]);
     const names = list_(v[5]).split(' / '), sizes = list_(v[6]).split(' / '), colours = list_(v[7]).split(' / ');
     out.push({
@@ -974,6 +1022,8 @@ function myOrders_(uid) {
       statut: gest && STATUSES.indexOf(gest.statut) >= 0 ? gest.statut : 'Nouvelle',
       // status changes only: the team's internal notes never leave the sheet
       suivi: (gest ? gest.hist : []).filter((h) => h && h.to && STATUSES.indexOf(h.to) >= 0).map((h) => ({ at: str_(h.at), to: h.to })),
+      tracking: gest ? (gest.tracking || '') : '', ozonStatut: gest ? (gest.ozonStatut || '') : '',
+      ozonSuivi: gest ? (gest.ozonSuivi || []) : [], ozonUrl: gest && gest.tracking ? OZON_TRACK_URL : '',
     });
   });
   out.sort((x, y) => y.ts - x.ts);
@@ -1167,7 +1217,7 @@ function columnB_(sh) {
   const last = sh.getLastRow();
   return last < 2 ? [] : sh.getRange(2, 2, last - 1, 1).getValues().map((r) => str_(r[0]));
 }
-// "Gestion" sheet: { sh, cols: {id, statut, note, maj, hist} (1-based), byId: { id: {row, statut, note, maj, hist} } }
+// "Gestion" sheet: { sh, cols (1-based), byId: { id: {row, statut, note, maj, hist, tracking, …} } }
 function gestion_(ss) {
   let sh = ss.getSheetByName(SHEET_ADMIN);
   if (!sh) sh = ss.insertSheet(SHEET_ADMIN);
@@ -1185,27 +1235,385 @@ function gestion_(ss) {
   const byId = {};
   const last = sh.getLastRow();
   if (last >= 2) {
-    const w = Math.max(cols.id, cols.statut, cols.note, cols.maj, cols.hist);
+    const w = Math.max.apply(null, Object.keys(cols).map((k) => cols[k]));
     sh.getRange(2, 1, last - 1, w).getValues().forEach((v, i) => {
       const id = str_(v[cols.id - 1]);
       if (!id) return;
-      let hist = [];
+      let hist = [], ozonSuivi = [];
       try { hist = JSON.parse(String(v[cols.hist - 1] || '[]')); } catch (e) { hist = []; }
-      byId[id] = { row: i + 2, id: id, statut: str_(v[cols.statut - 1]) || 'Nouvelle', note: str_(v[cols.note - 1]),
+      try { ozonSuivi = JSON.parse(String(v[cols.ozonSuivi - 1] || '[]')); } catch (e) { ozonSuivi = []; }
+      byId[id] = {
+        row: i + 2, id: id, statut: str_(v[cols.statut - 1]) || 'Nouvelle', note: str_(v[cols.note - 1]),
         maj: v[cols.maj - 1] && asDate_(v[cols.maj - 1]) ? fmt_(asDate_(v[cols.maj - 1]), 'dd/MM/yyyy HH:mm') : str_(v[cols.maj - 1]),
-        hist: Array.isArray(hist) ? hist : [] };
+        hist: Array.isArray(hist) ? hist : [],
+        tracking: str_(v[cols.tracking - 1]), adresse: str_(v[cols.adresse - 1]),
+        ozonVille: str_(v[cols.ozonVille - 1]), ozonStatut: str_(v[cols.ozonStatut - 1]),
+        ozonSuivi: Array.isArray(ozonSuivi) ? ozonSuivi : [],
+        ozonMaj: v[cols.ozonMaj - 1] && asDate_(v[cols.ozonMaj - 1])
+          ? fmt_(asDate_(v[cols.ozonMaj - 1]), 'dd/MM/yyyy HH:mm') : str_(v[cols.ozonMaj - 1]),
+      };
     });
   }
   return { sh: sh, cols: cols, byId: byId };
 }
 function writeGestion_(g, r) {
   if (!r.row) { r.row = Math.max(1, g.sh.getLastRow()) + 1; g.byId[r.id] = r; }
-  const hist = r.hist.slice(-LIMITS.hist);
+  const hist = (r.hist || []).slice(-LIMITS.hist);
+  const ozonSuivi = (r.ozonSuivi || []).slice(-OZON.hist);
   g.sh.getRange(r.row, g.cols.id).setValue(cell_(r.id));
   g.sh.getRange(r.row, g.cols.statut).setValue(cell_(r.statut));
   g.sh.getRange(r.row, g.cols.note).setValue(cell_(r.note, true));
   g.sh.getRange(r.row, g.cols.maj).setValue(cell_(r.maj));
   g.sh.getRange(r.row, g.cols.hist).setValue(JSON.stringify(hist));
+  g.sh.getRange(r.row, g.cols.tracking).setValue(cell_(r.tracking || ''));
+  g.sh.getRange(r.row, g.cols.adresse).setValue(cell_(r.adresse || '', true));
+  g.sh.getRange(r.row, g.cols.ozonVille).setValue(cell_(r.ozonVille || ''));
+  g.sh.getRange(r.row, g.cols.ozonStatut).setValue(cell_(r.ozonStatut || ''));
+  g.sh.getRange(r.row, g.cols.ozonSuivi).setValue(JSON.stringify(ozonSuivi));
+  g.sh.getRange(r.row, g.cols.ozonMaj).setValue(cell_(r.ozonMaj || ''));
+  g.byId[r.id] = r;
+}
+
+// ---------- Ozon Express (merchant API) ----------
+function ozonCreds_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = String(props.getProperty('OZON_CUSTOMER_ID') || '').trim();
+  const key = String(props.getProperty('OZON_API_KEY') || '').trim();
+  if (!id || !key) return null;
+  return { id: id, key: key, base: OZON_API + encodeURIComponent(id) + '/' + encodeURIComponent(key) + '/' };
+}
+function ozonFetch_(path, opt) {
+  const c = ozonCreds_();
+  if (!c) return { err: 'no_ozon' };
+  const url = c.base + path;
+  try {
+    const res = UrlFetchApp.fetch(url, Object.assign({
+      muteHttpExceptions: true, followRedirects: true, validateHttpsCertificates: true,
+    }, opt || {}));
+    const code = res.getResponseCode();
+    const text = res.getContentText() || '';
+    let json = null;
+    try { json = JSON.parse(text); } catch (e) { json = null; }
+    if (code < 200 || code >= 300) return { err: 'ozon_api', detail: 'HTTP ' + code, json: json, text: text.slice(0, 300) };
+    return { ok: true, json: json, text: text };
+  } catch (e) {
+    return { err: 'ozon_api', detail: String(e && e.message || e).slice(0, 200) };
+  }
+}
+function ozonForm_(fields) {
+  return Object.keys(fields).map((k) => encodeURIComponent(k) + '=' + encodeURIComponent(fields[k] == null ? '' : String(fields[k]))).join('&');
+}
+function ozonCities_() {
+  if (!ozonCreds_()) return fail_('no_ozon');
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('ozon:cities');
+  if (hit) {
+    try { return ok_({ cities: JSON.parse(hit), cached: true }); } catch (e) { /* refetch */ }
+  }
+  let r = ozonFetch_('city', { method: 'get' });
+  if (r.err && r.err !== 'no_ozon') r = ozonFetch_('cities', { method: 'get' });
+  if (r.err) return fail_(r.err, { detail: r.detail || '' });
+  const cities = ozonParseCities_(r.json);
+  if (!cities.length) return fail_('ozon_api', { detail: 'Liste de villes vide' });
+  try { cache.put('ozon:cities', JSON.stringify(cities), OZON.cityCacheSec); } catch (e) { /* cache size */ }
+  return ok_({ cities: cities, cached: false });
+}
+function ozonParseCities_(json) {
+  const out = [], seen = {};
+  const push = (id, name) => {
+    id = String(id == null ? '' : id).trim();
+    name = String(name == null ? '' : name).trim();
+    if (!id || !name || seen[id]) return;
+    seen[id] = 1;
+    out.push({ id: id, name: name });
+  };
+  const walk = (node) => {
+    if (!node) return;
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    if (typeof node !== 'object') return;
+    const id = node.ID != null ? node.ID : (node.id != null ? node.id : (node.CITY_ID != null ? node.CITY_ID : node.city_id));
+    const name = node.NAME || node.name || node.CITY || node.city || node.LABEL || node.label;
+    if (id != null && name) push(id, name);
+    Object.keys(node).forEach((k) => {
+      if (k === 'ID' || k === 'NAME' || k === 'id' || k === 'name') return;
+      const v = node[k];
+      if (v && typeof v === 'object') {
+        if (v.NAME || v.name || v.CITY) push(v.ID != null ? v.ID : (v.id != null ? v.id : k), v.NAME || v.name || v.CITY);
+        else if (typeof v === 'string' && /^\d+$/.test(k)) push(k, v);
+        else walk(v);
+      } else if (typeof v === 'string' && /^\d+$/.test(String(k)) && v.trim()) push(k, v);
+    });
+  };
+  walk(json);
+  out.sort((a, b) => fold_(a.name).localeCompare(fold_(b.name), 'fr'));
+  return out;
+}
+function ozonShip_(b) {
+  if (!ozonCreds_()) return fail_('no_ozon');
+  const id = String(b.id || '').trim();
+  if (!id || id.length > 40) return fail_('not_found');
+  const address = clean_(b.address, OZON.adresse, true);
+  const cityId = String(b.cityId || '').trim();
+  if (address.length < 5) return fail_('ozon_address');
+  if (!cityId || cityId.length > 20) return fail_('ozon_city');
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return fail_('busy');
+  try {
+    const ss = book_();
+    const sh = ordersSheet_(ss);
+    const at = columnB_(sh).indexOf(id);
+    if (at < 0) return fail_('not_found');
+    const g = gestion_(ss);
+    const r = g.byId[id] || { id: id, statut: 'Nouvelle', note: '', maj: '', hist: [] };
+    if (r.tracking) return fail_('ozon_dup', { tracking: r.tracking });
+    const ex = extras_(sh);
+    const v = sh.getRange(at + 2, 1, 1, ex.width).getValues()[0];
+    const phone = tel_(v[3]).replace(/\D/g, '');
+    const phoneOz = phone.length === 10 ? '0' + phone.slice(1) : phone;
+    const nature = clean_(list_(v[5]).split(' / ').slice(0, 3).join(', '), 120) || 'Articles boxe';
+    const fields = {
+      'parcel-receiver': str_(v[2]),
+      'parcel-phone': phoneOz,
+      'parcel-city': cityId,
+      'parcel-address': address,
+      'parcel-price': String(Math.round(num_(v[13]))),
+      'parcel-nature': nature,
+      'parcel-stock': '0',
+      'parcel-note': id + (r.note ? ' — ' + clean_(r.note, 120) : ''),
+    };
+    let res = ozonFetch_('add-parcel', {
+      method: 'post', contentType: 'application/x-www-form-urlencoded', payload: ozonForm_(fields),
+    });
+    if (res.err) return fail_(res.err, { detail: res.detail || '' });
+    const tracking = ozonParseTrackingNumber_(res.json);
+    if (!tracking) return fail_('ozon_api', { detail: 'Réponse Ozon sans numéro de suivi' });
+    const when = fmt_(new Date(), 'dd/MM/yyyy HH:mm');
+    r.tracking = tracking;
+    r.adresse = address;
+    r.ozonVille = cityId;
+    r.ozonStatut = 'Nouveau Colis';
+    r.ozonSuivi = [{ at: when, to: 'Nouveau Colis', comment: '' }];
+    r.ozonMaj = when;
+    if (r.statut !== 'Expédiée' && r.statut !== 'Livrée' && r.statut !== 'Annulée' && r.statut !== 'Retournée') {
+      r.hist = (r.hist || []).concat([{ at: when, from: r.statut, to: 'Expédiée', by: 'ozon' }]);
+      r.statut = 'Expédiée';
+    } else {
+      r.hist = (r.hist || []).concat([{ at: when, note: 'Colis Ozon Express créé : ' + tracking, by: 'ozon' }]);
+    }
+    r.maj = when;
+    const moves = syncPoints_(ss, v, ex, r.statut);
+    moves.forEach((m) => r.hist.push({ at: when, note: m, by: 'serveur' }));
+    writeGestion_(g, r);
+    const o = toOrder_(v, at + 2, r, ex, ledger_(ss));
+    return ok_({ order: o, clients: clientsOf_([o]) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+function ozonParseTrackingNumber_(json) {
+  if (!json || typeof json !== 'object') return '';
+  const junk = /^(SUCCESS|ERROR|FAIL|OK|TRUE|FALSE|RESULT|MESSAGE|VALID|INVALID)$/i;
+  const dig = (node, depth) => {
+    if (!node || depth > 6) return '';
+    if (typeof node === 'string') {
+      const s = node.trim();
+      if (junk.test(s) || !/^[A-Z0-9][A-Z0-9-]{4,39}$/i.test(s)) return '';
+      return s.toUpperCase();
+    }
+    if (Array.isArray(node)) {
+      for (let i = 0; i < node.length; i++) { const t = dig(node[i], depth + 1); if (t) return t; }
+      return '';
+    }
+    if (typeof node !== 'object') return '';
+    const keys = ['TRACKING-NUMBER', 'TRACKING_NUMBER', 'tracking-number', 'tracking_number', 'TRACKING', 'tracking', 'N_TRACKING', 'n_tracking'];
+    for (let i = 0; i < keys.length; i++) {
+      if (node[keys[i]] != null) {
+        const t = dig(node[keys[i]], depth + 1);
+        if (t) return t;
+      }
+    }
+    const skip = { RESULT: 1, result: 1, MESSAGE: 1, message: 1, CHECK_API: 1 };
+    const vals = Object.keys(node);
+    for (let i = 0; i < vals.length; i++) {
+      if (skip[vals[i]]) continue;
+      const t = dig(node[vals[i]], depth + 1);
+      if (t) return t;
+    }
+    return '';
+  };
+  const add = json['ADD-PARCEL'] || json['ADD_PARCEL'] || json.add_parcel || json;
+  return dig(add, 0) || dig(json, 0);
+}
+function ozonLink_(b) {
+  const id = String(b.id || '').trim();
+  const tracking = String(b.tracking || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!id || id.length > 40) return fail_('not_found');
+  if (!/^[A-Z0-9][A-Z0-9-]{4,39}$/.test(tracking)) return fail_('ozon_api', { detail: 'Numéro de suivi invalide' });
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return fail_('busy');
+  try {
+    const ss = book_();
+    const sh = ordersSheet_(ss);
+    const at = columnB_(sh).indexOf(id);
+    if (at < 0) return fail_('not_found');
+    const g = gestion_(ss);
+    const r = g.byId[id] || { id: id, statut: 'Nouvelle', note: '', maj: '', hist: [] };
+    if (r.tracking && r.tracking !== tracking) return fail_('ozon_dup', { tracking: r.tracking });
+    const when = fmt_(new Date(), 'dd/MM/yyyy HH:mm');
+    const was = r.tracking;
+    r.tracking = tracking;
+    if (b.address != null) r.adresse = clean_(b.address, OZON.adresse, true);
+    if (b.cityId != null) r.ozonVille = String(b.cityId || '').trim().slice(0, 20);
+    if (!was) {
+      r.hist = (r.hist || []).concat([{ at: when, note: 'Suivi Ozon Express lié : ' + tracking, by: 'admin' }]);
+      if (r.statut === 'Nouvelle' || r.statut === 'Confirmée') {
+        r.hist.push({ at: when, from: r.statut, to: 'Expédiée', by: 'admin' });
+        r.statut = 'Expédiée';
+      }
+    }
+    r.maj = when;
+    const ex = extras_(sh);
+    const v = sh.getRange(at + 2, 1, 1, ex.width).getValues()[0];
+    const moves = syncPoints_(ss, v, ex, r.statut);
+    moves.forEach((m) => r.hist.push({ at: when, note: m, by: 'serveur' }));
+    writeGestion_(g, r);
+    // try a fresh poll when credentials exist
+    if (ozonCreds_()) {
+      try { ozonApplyTracking_(ss, g, r, v, ex, true); } catch (e) { /* keep link */ }
+    }
+    const o = toOrder_(v, at + 2, g.byId[id] || r, ex, ledger_(ss));
+    return ok_({ order: o, clients: clientsOf_([o]) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+function ozonTrack_(b) {
+  if (!ozonCreds_()) return fail_('no_ozon');
+  const id = String(b.id || '').trim();
+  if (!id || id.length > 40) return fail_('not_found');
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return fail_('busy');
+  try {
+    const ss = book_();
+    const sh = ordersSheet_(ss);
+    const at = columnB_(sh).indexOf(id);
+    if (at < 0) return fail_('not_found');
+    const g = gestion_(ss);
+    const r = g.byId[id];
+    if (!r || !r.tracking) return fail_('ozon_api', { detail: 'Aucun numéro de suivi' });
+    const ex = extras_(sh);
+    const v = sh.getRange(at + 2, 1, 1, ex.width).getValues()[0];
+    const applied = ozonApplyTracking_(ss, g, r, v, ex, true);
+    if (applied && applied.err) return fail_(applied.err, { detail: applied.detail || '' });
+    const o = toOrder_(v, at + 2, g.byId[id] || r, ex, ledger_(ss));
+    return ok_({ order: o, clients: clientsOf_([o]) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+function ozonRefreshIfStale_(ss, g, r, v, ex, L) {
+  if (!r || !r.tracking || !ozonCreds_()) return;
+  const cache = CacheService.getScriptCache();
+  const ck = 'ozon:trk:' + r.tracking;
+  if (cache.get(ck)) return;
+  const age = ozonMajAgeSec_(r.ozonMaj);
+  if (age >= 0 && age < OZON.trackMinSec) return;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return;
+  try {
+    ozonApplyTracking_(ss, g, r, v, ex, false);
+    cache.put(ck, '1', OZON.trackMinSec);
+  } finally {
+    lock.releaseLock();
+  }
+}
+function ozonMajAgeSec_(maj) {
+  if (!maj) return 1e9;
+  const d = asDate_(maj);
+  if (d) return Math.floor((Date.now() - d.getTime()) / 1000);
+  // "dd/MM/yyyy HH:mm" without seconds
+  const m = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2})/.exec(String(maj));
+  if (!m) return 1e9;
+  const t = Utilities.parseDate(m[1] + '/' + m[2] + '/' + m[3] + ' ' + m[4] + ':' + m[5] + ':00', TZ, 'dd/MM/yyyy HH:mm:ss');
+  return Math.floor((Date.now() - t.getTime()) / 1000);
+}
+function ozonApplyTracking_(ss, g, r, v, ex, forceMap) {
+  const res = ozonFetch_('tracking', {
+    method: 'post', contentType: 'application/x-www-form-urlencoded',
+    payload: ozonForm_({ 'tracking-number': r.tracking }),
+  });
+  if (res.err) return res;
+  const parsed = ozonParseTracking_(res.json);
+  if (!parsed.ok) return { err: 'ozon_api', detail: parsed.detail || 'Suivi introuvable' };
+  const when = fmt_(new Date(), 'dd/MM/yyyy HH:mm');
+  r.ozonStatut = parsed.last;
+  r.ozonSuivi = parsed.hist;
+  r.ozonMaj = when;
+  const mapped = ozonMapStatus_(parsed.last, r.statut);
+  if (mapped && mapped !== r.statut) {
+    r.hist = (r.hist || []).concat([{ at: when, from: r.statut, to: mapped, by: 'ozon' }]);
+    r.statut = mapped;
+    r.maj = when;
+    const moves = syncPoints_(ss, v, ex, r.statut);
+    moves.forEach((m) => r.hist.push({ at: when, note: m, by: 'serveur' }));
+  } else if (forceMap) {
+    r.maj = when;
+  }
+  writeGestion_(g, r);
+  return { ok: true };
+}
+function ozonParseTracking_(json) {
+  if (!json || typeof json !== 'object') return { ok: false, detail: 'Réponse vide' };
+  const block = json.TRACKING || json.tracking || json;
+  const check = json.CHECK_API || json.check_api;
+  if (check && String(check.RESULT || check.result || '').toUpperCase() === 'ERROR') {
+    return { ok: false, detail: String(check.MESSAGE || check.message || 'Clé API refusée') };
+  }
+  const result = String(block.RESULT || block.result || 'SUCCESS').toUpperCase();
+  if (result === 'ERROR' || result === 'FAIL') {
+    return { ok: false, detail: String(block.MESSAGE || block.message || 'Suivi refusé') };
+  }
+  const histRaw = block.HISTORY || block.history || {};
+  const hist = [];
+  const pushEv = (ev) => {
+    if (!ev || typeof ev !== 'object') return;
+    const to = String(ev.STATUT || ev.statut || ev.STATUS || ev.status || '').trim();
+    if (!to) return;
+    hist.push({
+      at: String(ev.TIME_STR || ev.time_str || ev.TIME || ev.time || '').trim(),
+      to: to,
+      comment: String(ev.COMMENT || ev.comment || '').trim(),
+    });
+  };
+  if (Array.isArray(histRaw)) histRaw.forEach(pushEv);
+  else if (histRaw && typeof histRaw === 'object') {
+    Object.keys(histRaw).sort((a, b) => Number(a) - Number(b)).forEach((k) => pushEv(histRaw[k]));
+  }
+  const lastObj = block.LAST_TRACKING || block.last_tracking || (hist.length ? hist[hist.length - 1] : null);
+  const last = lastObj
+    ? String(lastObj.STATUT || lastObj.statut || lastObj.to || lastObj.STATUS || lastObj.status || '').trim()
+    : '';
+  if (!last && !hist.length) return { ok: false, detail: 'Aucun événement de suivi' };
+  return { ok: true, last: last || (hist[hist.length - 1] && hist[hist.length - 1].to) || '', hist: hist.slice(-OZON.hist) };
+}
+// map an Ozon carrier status onto our pipeline; null = leave KOBG status alone
+function ozonMapStatus_(ozonStatut, current) {
+  if (current === 'Annulée') return null;
+  const n = fold_(ozonStatut);
+  if (!n) return null;
+  let want = null;
+  if (/\brefuse|\bretour/.test(n)) want = 'Retournée';
+  else if (/\blivre|\bpaye/.test(n)) want = 'Livrée';
+  else if (/ramasse|expedie|\brecu\b|mise en distribution|reporte|boite vocale|pas de reponse/.test(n)) want = 'Expédiée';
+  else if (/nouveau colis|attente de ramassage/.test(n)) {
+    if (current === 'Expédiée' || current === 'Livrée' || current === 'Retournée') return null;
+    want = 'Confirmée';
+  }
+  if (!want || want === current) return null;
+  const rank = { 'Nouvelle': 0, 'Confirmée': 1, 'Expédiée': 2, 'Livrée': 3 };
+  if (want === 'Retournée') return (current === 'Expédiée' || current === 'Livrée' || current === 'Confirmée') ? want : null;
+  if (rank[want] == null || rank[current] == null) return null;
+  return rank[want] >= rank[current] ? want : null;
 }
 
 // ---------- club KOBG (e-mail sign-up) + avis clients, from the site footer / product pages ----------
@@ -1318,7 +1726,7 @@ function notify_(id, f, lines, t, warn) {
         t.points ? 'Points fidélité utilisés : -' + t.points + ' DH' : '',
         'À encaisser à la livraison : ' + t.total + ' DH',
         warn.length ? '\n' + warn.join('\n') : '', '',
-        'Gérer la commande : ' + SITE_URL + 'admin',
+        'Gérer la commande : ' + (siteUrl_() || '(définir SITE_URL)') + 'admin-redesign',
       ].filter((x) => x !== null).join('\n'),
     });
   } catch (e) {
@@ -1442,7 +1850,10 @@ function syncPoints_(ss, v, ex, status) {
 // admin view of one customer: profile, balance, latest ledger lines with the team's motif
 function clientInfo_(L, user, limit) {
   const p = pointsOf_(L, user.id);
-  return Object.assign({ id: user.id, email: user.email || '', nom: user.nom || '', gone: !!user.gone }, summary_(p), {
+  return Object.assign({
+    id: user.id, email: user.email || '', nom: user.nom || '', tel: user.tel || '',
+    adresse: user.adresse || '', ville: user.ville || '', gone: !!user.gone,
+  }, summary_(p), {
     history: p.rows.slice(-(limit || PTS.adminHistory)).reverse().map((r) => Object.assign(historyLine_(r), { motif: r.motif, solde: r.bal })),
   });
 }
@@ -1635,12 +2046,23 @@ function setup() {
   console.log('Onglets « ' + SHEET_ORDERS + ' », « ' + SHEET_ADMIN + ' », « ' + SHEET_CLIENTS + ' », « ' + SHEET_POINTS + ' » et « ' + SHEET_LEADS + ' » prêts.');
   console.log('E-mails restants aujourd’hui (liens de réinitialisation, notifications) : ' + MailApp.getRemainingDailyQuota());
   console.log(key.length >= LIMITS.adminKeyMin ? 'ADMIN_KEY configurée.' : 'ADMIN_KEY manquante : lancez generateAdminKey().');
+  const ozonId = props.getProperty('OZON_CUSTOMER_ID') || '';
+  const ozonKey = props.getProperty('OZON_API_KEY') || '';
+  console.log(ozonId && ozonKey
+    ? 'Ozon Express configuré (OZON_CUSTOMER_ID + OZON_API_KEY).'
+    : 'Ozon Express non configuré : ajoutez OZON_CUSTOMER_ID et OZON_API_KEY dans les Propriétés du script pour créer / suivre des colis.');
+  console.log('Projet : ' + PROJECT + ' (redesign lab). Ne pas coller ce script dans le Apps Script du site live.');
+  console.log(siteUrl_()
+    ? 'SITE_URL = ' + siteUrl_()
+    : 'SITE_URL manquant : définissez la constante ou la propriété SITE_URL (URL publique de CE redesign, pas knockoutboxinggear.com).');
   CacheService.getScriptCache().remove('catalog');                 // read it now, not a cached copy
+  CacheService.getScriptCache().remove('ozon:cities');
   const cat = catalog_();
   if (catalogErr_.length) console.log('Lecture du catalogue, erreurs : ' + catalogErr_.join(' | '));
+  const urls = catalogUrls_();
   console.log(cat && catalogFrom_ ? 'Catalogue lu : ' + catalogFrom_ + ' (' + Object.keys(cat).length + ' produits)'
     : cat ? 'ATTENTION : catalogue injoignable, dernière copie connue utilisée.'
-    : 'ATTENTION : catalogue illisible (' + CATALOG_URL + (CATALOG_BACKUP_URL ? ' et ' + CATALOG_BACKUP_URL : '') + ') : prix des commandes NON vérifiés.');
+    : 'ATTENTION : catalogue illisible (' + (urls.join(' et ') || 'aucune URL') + ') : prix des commandes NON vérifiés.');
 }
 // Times one password hash (ACCT.iter rounds of PBKDF2). Aim for well under a second; lower ACCT.iter if not.
 function benchmarkHash() {

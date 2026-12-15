@@ -1,5 +1,7 @@
 # KOBG — backend & launch guide
 
+> **Redesign lab:** this repo must stay isolated from the live shop. Start with **[`REDESIGN-SEPARATE.md`](REDESIGN-SEPARATE.md)** (new Sheet, new Apps Script, `/admin-redesign`, empty endpoints until you wire your own `/exec`). Do not paste this script into the production knockoutboxinggear.com project.
+
 This folder is **not published** by GitHub Pages (Jekyll skips folders starting with `_`).
 
 | File | What it is |
@@ -110,6 +112,29 @@ The admin has two tabs at the top: **Commandes** (unchanged) and **Clients**. Th
 - **Checking the entries:** only valid, confirmed and **Livrée** orders in the « Commandes » sheet / `admin.html` participate.
 
 The former « Roue de la chance » game was removed entirely (front end, `reglement-jeu.html`, admin « Roue » tab and the Apps Script actions). The **Roue** tab of the Google Sheet is no longer read or written: keep it as an archive or delete it. Script properties `WHEEL_SECRET` and `WHEEL_STATS` can be deleted.
+
+### Ozon Express (create parcels + tracking)
+
+COD parcels are created and tracked through the Ozon Express merchant API from `admin.html`. Customers with an account see the tracking number and carrier history on `/compte`. Credentials never enter the static site.
+
+**Go-live:**
+
+1. Apps Script → paste the new `order-apps-script.gs` → **Save**.
+2. **Project settings › Script properties** — add:
+   - `OZON_CUSTOMER_ID` = your Ozon Express customer / Auth ID (Compte › API)
+   - `OZON_API_KEY` = the API key generated in the same screen  
+   Never commit these values. If a key was exposed, regenerate it in Ozon and update the property.
+3. Run **`setup`** once (adds Gestion columns: Tracking, Adresse livraison, Ozon ville / statut / suivi / maj; harmless if they already exist). Approve UrlFetch to `api.ozonexpress.ma` if Google asks.
+4. **Deploy › Manage deployments ›** pencil **› Version: New version › Deploy** (same `/exec` URL).
+5. Publish `assets/admin.js`, `assets/admin.css`, `assets/account.js`, `styles.css` (then `node _ops/build-min.js`) and `compte.html`.
+
+**How it works:**
+
+- **Admin order drawer → Ozon Express:** pick the Ozon city, enter the delivery address confirmed by phone, **Créer le colis Ozon**. The script POSTs to `api.ozonexpress.ma/.../add-parcel` (pickup at your place, COD = order total), stores the tracking number, sets the order to **Expédiée**.
+- **Already created in Ozon?** use **Lier un n° de suivi** (no second parcel).
+- **Actualiser le suivi** polls `.../tracking` and caches the carrier history on Gestion. Mapped statuses: Ramassé / Expédié / … → Expédiée; Livré / Payé → Livrée; Refusé / Retour → Retournée. **Annulée** is never overwritten by Ozon.
+- **Customer account:** `my_orders` returns `tracking`, `ozonStatut`, `ozonSuivi` and a link to `ozonexpress.ma`. Stale tracking (older than ~15 min) is refreshed once per load, rate-limited.
+- **Without credentials:** admin actions answer `no_ozon`; the rest of the shop and admin keep working. `setup` logs a warning if the two properties are missing.
 
 ### Ad tracking (Meta Pixel + « Source (pub) » column)
 

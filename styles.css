@@ -811,6 +811,16 @@ details.v2-acc[open] > summary::after { rotate: 45deg; }
 .acct-dash { display: grid; gap: 16px; }
 .acct-dash .pp-card { padding: 22px; border-radius: 20px; border: 1px solid var(--line); background: #fff; }
 .acct-side { display: grid; gap: 16px; align-content: start; }
+.acct-ozon { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.acct-ozon-h { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.acct-ozon-trk { margin: 0; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.acct-ozon-trk code { font-size: 14px; font-weight: 700; letter-spacing: .04em; }
+.acct-ozon-link { font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.acct-ozon-st { margin: 0; font-size: 14px; color: var(--ink-2); }
+.acct-ozon-hist { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.acct-ozon-hist li { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--ink-2); }
+.acct-ozon-hist time { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.acct-ozon-hist small { color: var(--muted); }
 @media (min-width: 900px) { .acct-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 32px; align-items: start; } .acct-dash { grid-template-columns: minmax(0, 1.3fr) minmax(0, .7fr); } }
 
 /* ---------- contact / about ---------- */

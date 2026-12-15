@@ -1,8 +1,11 @@
 User-agent: *
-# prefix rules: /admin also covers /admin.html
+# redesign lab — do not index admin / checkout / account
 Disallow: /admin
+Disallow: /admin-redesign
 Disallow: /commande
 Disallow: /compte
 Disallow: /merci
 
+# Sitemap points at the LIVE shop until this redesign has its own public domain.
+# Replace with this copy's sitemap URL when you publish the redesign separately.
 Sitemap: https://knockoutboxinggear.com/sitemap.xml

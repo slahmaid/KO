@@ -20,7 +20,11 @@ function order(extra = {}) {
     items: [{ id: RB11 + '--m', qty: 1, unitPrice: 1690 }], subtotal: 1690, total: 1690, promoCode: '', source: 'panier',
   }, extra);
 }
-const env0 = (o) => makeEnv(Object.assign({ props: { ADMIN_KEY: KEY } }, o));
+// SITE_URL is a lab host only (gas-mock serves local assets/search-index.js). Never the live sheet.
+const LAB_SITE = 'https://lab.kobg-redesign.test/';
+const env0 = (o = {}) => makeEnv(Object.assign({}, o, {
+  props: Object.assign({ ADMIN_KEY: KEY, SITE_URL: LAB_SITE }, o.props || {}),
+}));
 const rowsOf = (env, name) => env.sheets[name].rows;
 const formulas = (env) => Object.values(env.sheets).flatMap((s) => s.rows.flat()).filter((v) => v && typeof v === 'object' && v.formula);
 
@@ -52,6 +56,8 @@ test('valid order is stored with server prices, Gestion line and phone as text',
   assert.equal(v[8], 3);
   const g = rowsOf(env, 'Gestion');
   assert.deepEqual(g[0].slice(0, 5), ['N° commande', 'Statut', 'Note interne', 'Mis à jour le', 'Historique']);
+  assert.ok(g[0].includes('Tracking'));
+  assert.ok(g[0].includes('Ozon statut'));
   assert.equal(g[1][0], r.orderId);
   assert.equal(g[1][1], 'Nouvelle');
 });
@@ -546,7 +552,7 @@ test('accounts: password reset by e-mail — same answer for unknown e-mails, si
   const m = env.mails[0];
   assert.equal(m.to, 'nadia@example.ma');
   assert.ok(!/[\r\n]/.test(m.subject));
-  assert.match(m.body, /https:\/\/knockoutboxinggear\.com\/compte#reset=k1\./);
+  assert.match(m.body, /https:\/\/lab\.kobg-redesign\.test\/compte#reset=k1\./);
   assert.ok(!m.body.includes(PW));
   const tok = resetLink(m);
   assert.ok(![...env.props.keys(), ...env.props.values()].some((x) => x.includes(tok)));   // stored hashed
@@ -1064,8 +1070,8 @@ test('Meta CAPI: nothing is sent without META_CAPI_TOKEN', () => {
 });
 
 test('Meta CAPI: a stored order is reported once as a Purchase, hashed, with the order number as event id', () => {
-  const env = makeEnv({ props: { ADMIN_KEY: KEY, META_CAPI_TOKEN: 'tok-123' } });
-  const o = order({ px: { fbp: 'fb.1.1700000000000.123456789', fbc: '=HYPERLINK("x")', ua: 'Mozilla/5.0 test' }, page: 'https://knockoutboxinggear.com/rb11-evolution-noir' });
+  const env = makeEnv({ props: { ADMIN_KEY: KEY, SITE_URL: LAB_SITE, META_CAPI_TOKEN: 'tok-123', META_PIXEL_ID: '999000111' } });
+  const o = order({ px: { fbp: 'fb.1.1700000000000.123456789', fbc: '=HYPERLINK("x")', ua: 'Mozilla/5.0 test' }, page: LAB_SITE + 'rb11-evolution-noir' });
   const r = env.post(o);
   assert.equal(r.ok, true);
   assert.equal(env.capi.length, 1);
@@ -1087,7 +1093,7 @@ test('Meta CAPI: a stored order is reported once as a Purchase, hashed, with the
 });
 
 test('Meta CAPI: Meta being unreachable never blocks the order', () => {
-  const env = makeEnv({ props: { ADMIN_KEY: KEY, META_CAPI_TOKEN: 'tok-123' } });
+  const env = makeEnv({ props: { ADMIN_KEY: KEY, SITE_URL: LAB_SITE, META_CAPI_TOKEN: 'tok-123', META_PIXEL_ID: '999000111' } });
   env.capiFail = true;
   assert.equal(env.post(order()).ok, true);
 });
@@ -1172,7 +1178,7 @@ test('lead: a product-page form with no size picked yet is kept (size empty); no
 });
 
 test('lead / notify: catalog unreachable — the browser details are kept (cleaned), as for orders', () => {
-  const env = makeEnv({ props: { ADMIN_KEY: KEY }, fetchFail: true });
+  const env = makeEnv({ props: { ADMIN_KEY: KEY, SITE_URL: LAB_SITE }, fetchFail: true });
   const r = env.post({ action: 'notify', telephone: '0637000000',
     items: [{ id: RB10 + '--m', qty: 1, name: 'Gants de sac Rival RB10 Intelli-Shock', colour: 'Blanc', size: 'M', unitPrice: 2390 }] });
   assert.equal(r.ok, true, JSON.stringify(r));
@@ -1184,18 +1190,19 @@ test('lead / notify: catalog unreachable — the browser details are kept (clean
   assert.equal(formulas(env).length, 0);
 });
 
-test('catalog: the site refusing Google falls back to the copy in the GitHub repo; setup logs why', () => {
-  const env = makeEnv({ props: { ADMIN_KEY: KEY } });
-  env.fetchFailHost = 'knockoutboxinggear.com';
-  assert.equal(env.post({ action: 'notify', telephone: '0600000000', items: [{ id: 'nope--m', qty: 1 }] }).error, 'bad_item');   // catalog read: unknown id
+test('catalog: primary SITE_URL failing falls back to CATALOG_BACKUP_URL; setup logs why', () => {
+  const backup = 'https://raw.githubusercontent.com/example/kobg-redesign/main/assets/search-index.js';
+  const env = makeEnv({ props: { ADMIN_KEY: KEY, SITE_URL: LAB_SITE, CATALOG_BACKUP_URL: backup } });
+  env.fetchFailHost = 'lab.kobg-redesign.test';
+  assert.equal(env.post({ action: 'notify', telephone: '0600000000', items: [{ id: 'nope--m', qty: 1 }] }).error, 'bad_item');
   const r = env.post(order({ items: [{ id: RB11 + '--m', qty: 1, unitPrice: 1 }], total: 1 }));
   assert.equal(r.ok, true);
   assert.equal(r.total, 1690);                                        // server price from the backup copy
   env.logs.length = 0;
   env.run('setup');
   const log = env.logs.join('\n');
-  assert.match(log, /knockoutboxinggear\.com\/assets\/search-index\.js → Address unavailable/);
-  assert.match(log, /Catalogue lu : https:\/\/raw\.githubusercontent\.com\/.*\(\d+ produits\)/);
+  assert.match(log, /lab\.kobg-redesign\.test\/assets\/search-index\.js → Address unavailable/);
+  assert.match(log, /Catalogue lu : https:\/\/raw\.githubusercontent\.com\/example\/kobg-redesign\/.*\(\d+ produits\)/);
 });
 
 test('notify: a product listed without a price yet (RB1 Ultra) is accepted with the browser name, no amount', () => {
@@ -1269,4 +1276,88 @@ test('review: fields validated, consent required, honeypot, formulas neutralised
   assert.equal(env.sheets.Avis, undefined);
   assert.equal(env.post({ ...base, texte: '=IMPORTXML("http://x","//a") super gants' }).ok, true);
   assert.equal(formulas(env).length, 0);
+});
+
+// ---------- Ozon Express ----------
+const envOzon = (o) => makeEnv(Object.assign({
+  props: { ADMIN_KEY: KEY, SITE_URL: LAB_SITE, OZON_CUSTOMER_ID: '12345', OZON_API_KEY: 'test-ozon-key-abcdefgh' },
+}, o));
+
+test('ozon: cities requires credentials; lists cities when configured', () => {
+  assert.equal(env0().post({ action: 'ozon_cities', key: KEY }).error, 'no_ozon');
+  const env = envOzon();
+  const r = env.post({ action: 'ozon_cities', key: KEY });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(r.cities.some((c) => c.name === 'Casablanca'));
+  assert.ok(env.ozon.length >= 1);
+  assert.match(env.ozon[0].url, /\/city$/);
+});
+
+test('ozon: ship creates tracking, sets Expédiée, exposes suivi on my_orders', () => {
+  const env = envOzon();
+  const a = signup(env, { adresse: '12 rue des Lilas, Maarif', ville: 'Casablanca' });
+  assert.equal(a.ok, true, JSON.stringify(a));
+  const o = env.post(order({ session: a.session, telephone: a.profile.telephone }));
+  assert.equal(o.ok, true, JSON.stringify(o));
+  const bad = env.post({ action: 'ozon_ship', key: KEY, id: o.orderId, address: 'x', cityId: '10' });
+  assert.equal(bad.error, 'ozon_address');
+  const ship = env.post({
+    action: 'ozon_ship', key: KEY, id: o.orderId,
+    address: '12 rue des Lilas, Maarif', cityId: '10',
+  });
+  assert.equal(ship.ok, true, JSON.stringify(ship));
+  assert.equal(ship.order.tracking, 'MRKTEST123456AB');
+  assert.equal(ship.order.statut, 'Expédiée');
+  assert.equal(ship.order.ozonStatut, 'Nouveau Colis');
+  assert.ok(ship.order.ozonUrl);
+  assert.equal(env.post({
+    action: 'ozon_ship', key: KEY, id: o.orderId,
+    address: '12 rue des Lilas, Maarif', cityId: '10',
+  }).error, 'ozon_dup');
+  const mine = env.post({ action: 'my_orders', session: a.session });
+  const m = mine.orders.find((x) => x.id === o.orderId);
+  assert.equal(m.tracking, 'MRKTEST123456AB');
+  assert.equal(m.statut, 'Expédiée');
+  assert.ok(m.ozonSuivi.length >= 1);
+});
+
+test('ozon: track refreshes carrier status and can map to Livrée', () => {
+  const env = envOzon({ ozonLastStatut: 'Livré' });
+  const o = env.post(order());
+  // link polls tracking immediately when credentials exist → Livré maps to Livrée
+  const link = env.post({ action: 'ozon_link', key: KEY, id: o.orderId, tracking: 'MRKLINK999001XY' });
+  assert.equal(link.ok, true, JSON.stringify(link));
+  assert.equal(link.order.tracking, 'MRKLINK999001XY');
+  assert.equal(link.order.ozonStatut, 'Livré');
+  assert.equal(link.order.statut, 'Livrée');
+  const tr = env.post({ action: 'ozon_track', key: KEY, id: o.orderId });
+  assert.equal(tr.ok, true, JSON.stringify(tr));
+  assert.equal(tr.order.statut, 'Livrée');
+  assert.ok(tr.order.ozonSuivi.some((h) => h.to === 'Livré'));
+});
+
+test('ozon: refused parcel maps to Retournée; Annulée is never overwritten', () => {
+  const env = envOzon({ ozonLastStatut: 'Refusé' });
+  const o = env.post(order());
+  const tr = env.post({ action: 'ozon_link', key: KEY, id: o.orderId, tracking: 'MRKREFUSED001AB' });
+  assert.equal(tr.order.statut, 'Retournée');
+
+  const env2 = envOzon({ ozonLastStatut: 'Livré' });
+  const o2 = env2.post(order());
+  env2.post({ action: 'update', key: KEY, id: o2.orderId, status: 'Annulée' });
+  const tr2 = env2.post({ action: 'ozon_link', key: KEY, id: o2.orderId, tracking: 'MRKCANCEL001AB' });
+  assert.equal(tr2.order.statut, 'Annulée');
+  assert.equal(tr2.order.ozonStatut, 'Livré');
+  assert.equal(tr2.order.tracking, 'MRKCANCEL001AB');
+});
+
+test('ozon: API outage returns ozon_api without breaking the order sheet', () => {
+  const env = envOzon({ ozonFail: true });
+  const o = env.post(order());
+  const r = env.post({
+    action: 'ozon_ship', key: KEY, id: o.orderId,
+    address: 'Avenue Hassan II', cityId: '20',
+  });
+  assert.equal(r.error, 'ozon_api');
+  assert.equal(env.post({ action: 'list', key: KEY }).orders.find((x) => x.id === o.orderId).tracking || '', '');
 });

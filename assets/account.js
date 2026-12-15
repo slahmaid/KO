@@ -308,6 +308,16 @@
     const steps = at >= 0 ? `<ol class="acct-steps" aria-label="Suivi">${STEPS.map((k, i) => `
         <li class="${i < at ? 'is-past' : i === at ? 'is-now' : ''}"${i === at ? ' aria-current="step"' : ''}><span>${e(STATUS[k][0])}</span>${when[k] ? `<small>${e(when[k])}</small>` : ''}</li>`).join('')}</ol>` : '';
     const items = (o.items || []).map((it) => `<li><span>${e(it.qty)} × ${e(it.name)}</span>${[it.colour, it.size].filter(Boolean).length ? `<small>${e([it.colour, it.size].filter(Boolean).join(' · '))}</small>` : ''}</li>`).join('');
+    const ozonEvents = (o.ozonSuivi || []).slice(-4).reverse().map((h) =>
+      `<li><span>${e(h.to)}${h.comment ? ` <small>${e(h.comment)}</small>` : ''}</span>${h.at ? `<time>${e(h.at)}</time>` : ''}</li>`
+    ).join('');
+    const ozon = o.tracking ? `<div class="acct-ozon">
+        <p class="acct-ozon-h">Suivi Ozon Express</p>
+        <p class="acct-ozon-trk"><code>${e(o.tracking)}</code>
+          <a class="acct-ozon-link" href="${e(o.ozonUrl || 'https://ozonexpress.ma/')}" target="_blank" rel="noopener noreferrer">Suivre sur Ozon Express</a></p>
+        ${o.ozonStatut ? `<p class="acct-ozon-st">Statut transporteur : <strong>${e(o.ozonStatut)}</strong></p>` : ''}
+        ${ozonEvents ? `<ol class="acct-ozon-hist" aria-label="Historique Ozon Express">${ozonEvents}</ol>` : ''}
+      </div>` : '';
     return `<li class="acct-order">
       <div class="acct-order-top">
         <p class="acct-order-id"><span>N°</span> <strong>${e(o.id)}</strong></p>
@@ -316,6 +326,7 @@
       <p class="acct-order-meta">${e(o.recu)} · ${e(plural(+o.nb || 0, 'article'))}${o.promo ? ' · remise appliquée' : ''}</p>
       <ul class="acct-order-items">${items}</ul>
       ${steps}
+      ${ozon}
       ${+o.points || +o.pointsEarned ? `<p class="acct-order-pts">${+o.points ? `<span>Points utilisés : -${A.formatDH(+o.points)}</span>` : ''}${+o.pointsEarned > 0 ? `<span class="is-plus">Points gagnés : +${A.formatDH(+o.pointsEarned)}</span>` : ''}</p>` : ''}
       <div class="acct-order-foot"><span>${e(st[1])}</span><strong>${A.formatDH(+o.total || 0)}</strong></div>
     </li>`;

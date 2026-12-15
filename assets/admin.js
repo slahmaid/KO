@@ -1,16 +1,22 @@
-/* Knockout Boxing Gear — panneau admin des commandes.
-   Talks to the same Google Apps Script web app as the shop (action + key, text/plain POST).
-   The admin key is checked by Google, server-side; it is never stored in the site files. */
+/* KOBG redesign lab — panneau admin des commandes (Ozon Express inclus).
+   Talks to THIS copy's Google Apps Script only (action + key, text/plain POST).
+   NEVER point ADMIN_ENDPOINT at the live knockoutboxinggear.com deployment.
+   See _ops/REDESIGN-SEPARATE.md. */
 (function () {
   'use strict';
-  // opened as /admin.html: show the clean address /admin (GitHub Pages serves admin.html for /admin)
+  // Prefer /admin-redesign; if someone opens this script from a leftover /admin.html page, send them here.
+  if (/\/admin\.html$/i.test(location.pathname) || /\/admin\/?$/i.test(location.pathname)) {
+    location.replace('admin-redesign' + location.search + location.hash);
+    return;
+  }
+  // opened as /admin-redesign.html: show the clean address /admin-redesign
   if (/\.html$/i.test(location.pathname)) { try { history.replaceState(history.state, '', location.pathname.replace(/\.html$/i, '') + location.search + location.hash); } catch (err) { /* ignore */ } }
 
   // never usable inside a frame (clickjacking): GitHub Pages can't send X-Frame-Options / frame-ancestors
   if (window.top !== window.self) { document.body.textContent = ''; return; }
 
-  // same URL as ORDER_ENDPOINT in script.js
-  const ADMIN_ENDPOINT = 'https://script.google.com/macros/s/AKfycbzlxT2m1l9jRQZQYQeIqsGXkxUw0GgKvOhk05uxn-eQwuQ4SzFYbBzZDWkN1MLoBUY42w/exec';
+  // same URL as ORDER_ENDPOINT in script.js — redesign Apps Script only (never live shop /exec)
+  const ADMIN_ENDPOINT = 'https://script.google.com/macros/s/AKfycbznDfE3U6c0lvF5lXAfAQfbH2OqjDknzd0E0bIr7Uyc-9jdfePi9JMiwpX_OhmtpfkxFg/exec';
   const endpoint = () => (typeof window.KOBG_ADMIN_ENDPOINT === 'string' ? window.KOBG_ADMIN_ENDPOINT : ADMIN_ENDPOINT);
 
   const STATUSES = ['Nouvelle', 'Confirmée', 'Expédiée', 'Livrée', 'Annulée', 'Retournée'];
@@ -23,7 +29,8 @@
   const TZ = 'Africa/Casablanca';
   const PAGE = 50;
   const REFRESH_MS = 60000;
-  const LS_KEY = 'kobg-admin-key', LS_SEEN = 'kobg-admin-seen', LS_PERIOD = 'kobg-admin-period';
+  // redesign-prefixed so a browser that also uses the live /admin never reuses that session key
+  const LS_KEY = 'kobg-redesign-admin-key', LS_SEEN = 'kobg-redesign-admin-seen', LS_PERIOD = 'kobg-redesign-admin-period';
   const CPAGE = 50;
 
   const $ = (s, r) => (r || document).querySelector(s);
@@ -42,6 +49,7 @@
     period: localStorage.getItem(LS_PERIOD) || 'today', status: 'all', q: '', from: '', to: '', sort: 'new', page: 0,
     open: null, pending: {}, seen: readSeen(), freshIds: new Set(), clients: {},
     view: location.hash === '#clients' ? 'clients' : 'orders', back: null,
+    ozonCities: null, ozonCitiesBusy: false,
     // « Clients » view: every customer account with its points balance (action 'clients'), one account's file (action 'client')
     cl: { list: [], loaded: false, busy: false, stale: false, q: '', sort: 'bal', page: 0, open: null, detail: {}, error: '' }
   };
@@ -90,9 +98,10 @@
     }
     // The new script always answers with a known admin error code or `version`; anything else
     // (e.g. the old script's {ok:false,error:'missing fields'} or {ok:true,service:…}) means old code.
-    const KNOWN = ['bad_key', 'expired', 'locked', 'no_admin_key', 'bad_action', 'server', 'not_found', 'bad_status', 'busy', 'bad_points', 'bad_reason'];
+    const KNOWN = ['bad_key', 'expired', 'locked', 'no_admin_key', 'bad_action', 'server', 'not_found', 'bad_status', 'busy', 'bad_points', 'bad_reason',
+      'no_ozon', 'ozon_city', 'ozon_address', 'ozon_dup', 'ozon_api'];
     // an older script (before the Clients view) answers 'bad_action' to 'clients' / 'client'
-    if (data && data.ok !== true && data.error === 'bad_action' && (action === 'clients' || action === 'client')) throw new ApiError('old_clients', data);
+    if (data && data.ok !== true && data.error === 'bad_action' && (action === 'clients' || action === 'client' || action.indexOf('ozon_') === 0)) throw new ApiError(action.indexOf('ozon_') === 0 ? 'old_script' : 'old_clients', data);
     if (!data || typeof data !== 'object') throw new ApiError('bad_reply');
     if (data.ok !== true) {
       const err = data.error;
@@ -120,7 +129,12 @@
       case 'bad_status': return 'Statut refusé par le script.';
       case 'bad_points': return 'Montant de points refusé : un nombre entier, positif ou négatif, non nul (100 000 au plus).';
       case 'bad_reason': return 'Indiquez un motif (3 caractères minimum).';
-      case 'no_endpoint': return 'Adresse du script manquante dans assets/admin.js (ADMIN_ENDPOINT).';
+      case 'no_ozon': return 'Ozon Express non configuré : ajoutez OZON_CUSTOMER_ID et OZON_API_KEY dans Apps Script › Propriétés du script, puis redéployez.';
+      case 'ozon_city': return 'Choisissez une ville Ozon Express dans la liste.';
+      case 'ozon_address': return 'Indiquez une adresse de livraison (5 caractères minimum).';
+      case 'ozon_dup': return 'Un suivi Ozon existe déjà' + (e.data.tracking ? ' : ' + e.data.tracking : '') + '.';
+      case 'ozon_api': return 'Ozon Express : ' + (e.data.detail || 'réponse refusée ou injoignable.');
+      case 'no_endpoint': return 'Backend redesign non branché : créez une nouvelle feuille Google + un nouveau déploiement Apps Script, puis collez l’URL /exec dans ADMIN_ENDPOINT (assets/admin.js) et ORDER_ENDPOINT (script.js). Voir _ops/REDESIGN-SEPARATE.md. Ne réutilisez jamais l’URL du site original.';
       case 'server': return 'Erreur du script Google : ' + (e.data.detail || '');
       default: return 'Erreur : ' + (c || 'inconnue');
     }
@@ -152,7 +166,7 @@
     el.app.hidden = true; el.login.hidden = false;
     el.loginErr.hidden = !msg; el.loginErr.textContent = msg || '';
     el.loginKey.value = ''; el.loginBtn.disabled = false; el.loginBtn.textContent = 'Se connecter';
-    document.title = 'Admin · Commandes — Knockout Boxing Gear';
+    document.title = 'Admin redesign · Commandes — KOBG lab';
     setTimeout(() => el.loginKey.focus(), 30);
   }
   el.loginForm.addEventListener('submit', async (ev) => {
@@ -295,7 +309,7 @@
     el.newBadge.hidden = !newN;
     el.newBadge.textContent = newN + ' nouvelle' + (newN > 1 ? 's' : '');
     el.newBadge.title = 'Afficher les commandes non vues';
-    if (S.view === 'orders') document.title = (newN ? '(' + newN + ') ' : '') + 'Admin · Commandes — Knockout Boxing Gear';
+    if (S.view === 'orders') document.title = (newN ? '(' + newN + ') ' : '') + 'Admin redesign · Commandes — KOBG lab';
     // rows
     const pages = Math.max(1, Math.ceil(f.list.length / PAGE));
     if (S.page >= pages) S.page = pages - 1;
@@ -318,7 +332,8 @@
       '<td class="c-city">' + esc(o.ville) + '</td>' +
       '<td class="c-art"><span>' + esc(o.articles) + (n > 1 || o.nb > 1 ? ' <em>· ' + o.nb + ' art.</em>' : '') + '</span></td>' +
       '<td class="num c-tot">' + dh(o.total) + '</td>' +
-      '<td class="c-st"><span class="pill' + (S.pending[o.id] ? ' pending' : '') + '" data-s="' + esc(o.statut) + '">' + esc(o.statut) + '</span></td>' +
+      '<td class="c-st"><span class="pill' + (S.pending[o.id] ? ' pending' : '') + '" data-s="' + esc(o.statut) + '">' + esc(o.statut) + '</span>' +
+        (o.tracking ? '<span class="trk-hint" title="Ozon Express">' + esc(o.tracking) + '</span>' : '') + '</td>' +
       '<td class="c-act"><span class="qa">' + acts + '</span></td></tr>';
   }
   function renderEmptyError(msg) {
@@ -343,6 +358,21 @@
     el.drawer.scrollTop = 0;
     el.drawer.focus({ preventScroll: true });
     render();
+    if (!o.tracking) loadOzonCities();
+  }
+  async function loadOzonCities() {
+    if (S.ozonCities || S.ozonCitiesBusy) return;
+    S.ozonCitiesBusy = true;
+    try {
+      const d = await api('ozon_cities');
+      S.ozonCities = Array.isArray(d.cities) ? d.cities : [];
+    } catch (e) {
+      S.ozonCities = [];
+      if (e.code !== 'no_ozon' && e.code !== 'old_script') toast(errText(e), true);
+    }
+    S.ozonCitiesBusy = false;
+    const cur = S.open && byId(S.open);
+    if (cur && !cur.tracking && S.open) renderDrawer(cur, true);
   }
   function closeDrawer(silent) {
     if (!S.open && !S.cl.open && el.drawer.hidden) return;
@@ -372,10 +402,68 @@
       return '<li' + (s ? ' data-s="' + esc(s) + '" ' : '') + '><span>' + txt + '</span><time>' + esc(x.at || '') + '</time></li>';
     }).join('');
   }
+  function guessOzonCityId(ville) {
+    const list = S.ozonCities || [];
+    if (!list.length || !ville) return '';
+    const n = norm(ville);
+    let hit = list.find((c) => norm(c.name) === n);
+    if (hit) return hit.id;
+    hit = list.find((c) => norm(c.name).indexOf(n) >= 0 || n.indexOf(norm(c.name)) >= 0);
+    return hit ? hit.id : '';
+  }
+  function ozonPrefillAddress(o) {
+    if (o.adresse) return o.adresse;
+    const c = o.client && S.clients[o.client];
+    if (c && c.adresse) return c.adresse;
+    const m = /adresse enregistrée\s*:\s*([^\n·]+)/i.exec(o.note || '');
+    return m ? m[1].trim() : '';
+  }
+  function ozonCard(o) {
+    const busy = !!S.pending[o.id];
+    if (o.tracking) {
+      const hist = (o.ozonSuivi || []).slice().reverse().map((h) =>
+        '<li><span><b>' + esc(h.to) + '</b>' + (h.comment ? '<br><small>' + esc(h.comment) + '</small>' : '') + '</span><time>' + esc(h.at || '') + '</time></li>'
+      ).join('');
+      return '<div class="d-card ozon"><div class="d-row"><span class="d-h">Ozon Express</span>' +
+        (o.ozonMaj ? '<small>Suivi au ' + esc(o.ozonMaj) + '</small>' : '') + '</div>' +
+        '<div class="ozon-trk"><code>' + esc(o.tracking) + '</code>' +
+        '<button type="button" class="btn btn-ghost" data-copy="' + esc(o.tracking) + '">Copier</button>' +
+        '<a class="btn btn-ghost" target="_blank" rel="noopener noreferrer" href="' + esc(o.ozonUrl || 'https://ozonexpress.ma/') + '">Ouvrir Ozon</a></div>' +
+        (o.ozonStatut ? '<p class="ozon-last">Statut transporteur : <b>' + esc(o.ozonStatut) + '</b></p>' : '') +
+        '<div class="d-row ozon-acts"><button type="button" class="btn btn-dark" data-ozon-track' + (busy ? ' disabled' : '') + '>Actualiser le suivi</button></div>' +
+        (hist ? '<ul class="hist ozon-hist">' + hist + '</ul>' : '<small class="pts-muted">Pas encore d’historique transporteur.</small>') +
+        '</div>';
+    }
+    const cities = S.ozonCities;
+    const prefCity = o.ozonVille || guessOzonCityId(o.ville);
+    const adr = ozonPrefillAddress(o);
+    let cityHtml;
+    if (cities === null) cityHtml = '<p class="pts-muted">Chargement des villes Ozon…</p><select id="ozonCity" disabled><option value="">…</option></select>';
+    else if (!cities.length) cityHtml = '<p class="pts-muted">Villes indisponibles (configurez OZON_CUSTOMER_ID / OZON_API_KEY).</p><select id="ozonCity" disabled><option value="">—</option></select>';
+    else cityHtml = '<label class="ozon-lbl" for="ozonCity">Ville Ozon</label><select id="ozonCity"' + (busy ? ' disabled' : '') + '>' +
+      '<option value="">Choisir…</option>' +
+      cities.map((c) => '<option value="' + esc(c.id) + '"' + (String(c.id) === String(prefCity) ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') +
+      '</select>';
+    return '<div class="d-card ozon"><span class="d-h">Ozon Express</span>' +
+      '<p class="pts-muted">Crée un colis COD chez Ozon (ramassage chez vous). L’adresse est celle confirmée par téléphone.</p>' +
+      '<label class="ozon-lbl" for="ozonAdr">Adresse de livraison</label>' +
+      '<textarea id="ozonAdr" maxlength="200" rows="2" placeholder="Rue, quartier, repère…"' + (busy ? ' disabled' : '') + '>' + esc(adr) + '</textarea>' +
+      cityHtml +
+      '<div class="d-row ozon-acts"><button type="button" class="btn btn-dark" data-ozon-ship' + (busy ? ' disabled' : '') + '>Créer le colis Ozon</button></div>' +
+      '<details class="ozon-link"><summary>Déjà créé dans Ozon ? Lier un n° de suivi</summary>' +
+      '<div class="ozon-link-row"><input id="ozonLinkTrk" type="text" maxlength="40" placeholder="Ex. MRK123456789AB" autocomplete="off"' + (busy ? ' disabled' : '') + '>' +
+      '<button type="button" class="btn btn-ghost" data-ozon-link' + (busy ? ' disabled' : '') + '>Lier</button></div></details></div>';
+  }
   function renderDrawer(o, fromRefresh) {
-    const ta = el.drawer.querySelector('textarea');
+    const ta = el.drawer.querySelector('#noteTa');
     const editing = fromRefresh && ta && (document.activeElement === ta || ta.value !== ta.defaultValue);
     const draft = editing ? ta.value : null;
+    const oa = el.drawer.querySelector('#ozonAdr'), oc = el.drawer.querySelector('#ozonCity'), ol = el.drawer.querySelector('#ozonLinkTrk');
+    const ozonDraft = fromRefresh ? {
+      a: oa && (document.activeElement === oa || (oa.value && oa.value !== oa.defaultValue)) ? oa.value : null,
+      c: oc && oc.value ? oc.value : null,
+      l: ol && ol.value ? ol.value : null,
+    } : null;
     const pd = el.drawer.querySelector('#ptsDelta'), pr = el.drawer.querySelector('#ptsReason');
     const ptsDraft = fromRefresh && pd && pr && (pd.value || pr.value) ? { d: pd.value, r: pr.value, f: document.activeElement && document.activeElement.id } : null;
     const its = items(o);
@@ -392,6 +480,7 @@
       '<div class="d-card"><span class="d-h">Statut</span><div class="d-status">' +
         STATUSES.map((s) => '<button type="button" class="sbtn' + (s === o.statut ? ' on' : '') + '" data-s="' + esc(s) + '" data-to="' + esc(s) + '" aria-pressed="' + (s === o.statut) + '"' + (S.pending[o.id] ? ' disabled' : '') + '>' + esc(s) + '</button>').join('') +
       '</div></div>' +
+      ozonCard(o) +
       '<div class="d-card"><span class="d-h">Articles (' + o.nb + ')</span><div class="items">' +
         its.map((it) => '<div class="item"><b>' + esc(it.name) + '</b><b>' + (it.qty > 1 ? '× ' + it.qty : '') + '</b><span>' + [it.size && 'Taille ' + esc(it.size), it.colour && 'Couleur ' + esc(it.colour)].filter(Boolean).join(' · ') + '</span></div>').join('') +
       '</div><div class="tots"><div><span>Sous-total</span><span>' + dh(o.sousTotal) + '</span></div>' +
@@ -407,10 +496,16 @@
       '<div class="d-card"><span class="d-h">Ligne de la feuille « Commandes »</span><dl class="fields">' +
         [['Reçue le', o.recu], ['N° commande', o.id], ['Nom', o.nom], ['Téléphone', o.tel], ['Ville', o.ville], ['Articles', o.articles, 1], ['Taille', o.taille], ['Couleur', o.couleur],
          ['Nb articles', o.nb], ['Sous-total (DH)', o.sousTotal], ['Code promo', o.promo || '—'], ['Remise (%)', o.remise], ['Livraison (DH)', o.livraison], ['Total (DH)', o.total],
-         ['Compte client', o.client || '—'], ['Points utilisés (DH)', o.points || 0], ['Source (pub)', o.source || '—', 1]]
+         ['Compte client', o.client || '—'], ['Points utilisés (DH)', o.points || 0], ['Tracking Ozon', o.tracking || '—'], ['Source (pub)', o.source || '—', 1]]
           .map((f) => '<div' + (f[2] ? ' class="wide"' : '') + '><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>').join('') +
       '</dl></div>';
-    if (draft != null) { const nt = el.drawer.querySelector('textarea'); nt.value = draft; }
+    if (draft != null) { const nt = el.drawer.querySelector('#noteTa'); if (nt) nt.value = draft; }
+    if (ozonDraft) {
+      const a2 = el.drawer.querySelector('#ozonAdr'), c2 = el.drawer.querySelector('#ozonCity'), l2 = el.drawer.querySelector('#ozonLinkTrk');
+      if (a2 && ozonDraft.a != null) a2.value = ozonDraft.a;
+      if (c2 && ozonDraft.c != null) c2.value = ozonDraft.c;
+      if (l2 && ozonDraft.l != null) l2.value = ozonDraft.l;
+    }
     if (ptsDraft) {
       const d2 = el.drawer.querySelector('#ptsDelta'), r2 = el.drawer.querySelector('#ptsReason');
       if (d2 && r2) { d2.value = ptsDraft.d; r2.value = ptsDraft.r; const f = ptsDraft.f && el.drawer.querySelector('#' + ptsDraft.f); if (f) f.focus({ preventScroll: true }); }
@@ -499,7 +594,7 @@
     render(); const cur = byId(id); if (S.open === id && cur) renderDrawer(cur);
   }
   async function saveNote(id) {
-    const o = byId(id); const ta = el.drawer.querySelector('textarea'); const btn = el.drawer.querySelector('[data-note]');
+    const o = byId(id); const ta = el.drawer.querySelector('#noteTa'); const btn = el.drawer.querySelector('[data-note]');
     if (!o || !ta) return;
     const note = ta.value.trim();
     if (note === (o.note || '')) { toast('Note inchangée'); return; }
@@ -513,6 +608,77 @@
     } catch (e) {
       toast('Note non enregistrée. ' + errText(e), true);
       btn.disabled = false; btn.textContent = 'Enregistrer la note';
+    }
+  }
+  async function ozonShip(id) {
+    const o = byId(id); if (!o || o.tracking || S.pending[id]) return;
+    const adr = el.drawer.querySelector('#ozonAdr');
+    const city = el.drawer.querySelector('#ozonCity');
+    const address = adr ? adr.value.trim() : '';
+    const cityId = city ? city.value.trim() : '';
+    if (address.length < 5) { toast('Indiquez une adresse de livraison (5 caractères minimum).', true); if (adr) adr.focus(); return; }
+    if (!cityId) { toast('Choisissez une ville Ozon Express.', true); if (city) city.focus(); return; }
+    if (!window.confirm('Créer le colis Ozon Express pour ' + id + ' ?\nCOD : ' + dh(o.total).replace(/\u00a0/g, ' ') + '\nVille Ozon id : ' + cityId)) return;
+    const btn = el.drawer.querySelector('[data-ozon-ship]');
+    S.pending[id] = { to: 'Expédiée' };
+    if (btn) { btn.disabled = true; btn.textContent = 'Création…'; }
+    render(); if (S.open === id) renderDrawer(o, true);
+    try {
+      const d = await api('ozon_ship', { id: id, address: address, cityId: cityId });
+      delete S.pending[id];
+      const cur = byId(id);
+      if (cur) Object.assign(cur, d.order);
+      if (d.clients) { Object.assign(S.clients, d.clients); Object.keys(d.clients).forEach((k) => patchClient(k, d.clients[k])); }
+      toast('Colis Ozon créé : ' + (d.order && d.order.tracking ? d.order.tracking : id));
+    } catch (e) {
+      delete S.pending[id];
+      toast('Colis non créé. ' + errText(e), true);
+      if (e.code === 'bad_key' || e.code === 'expired' || e.code === 'locked') { dropKey(); showLogin(errText(e)); return; }
+    }
+    render(); const cur = byId(id); if (S.open === id && cur) renderDrawer(cur);
+  }
+  async function ozonLink(id) {
+    const o = byId(id); if (!o || S.pending[id]) return;
+    const inp = el.drawer.querySelector('#ozonLinkTrk');
+    const tracking = inp ? inp.value.trim() : '';
+    const adr = el.drawer.querySelector('#ozonAdr');
+    const city = el.drawer.querySelector('#ozonCity');
+    if (!tracking) { toast('Indiquez le numéro de suivi Ozon.', true); if (inp) inp.focus(); return; }
+    const btn = el.drawer.querySelector('[data-ozon-link]');
+    if (btn) { btn.disabled = true; btn.textContent = 'Liaison…'; }
+    try {
+      const payload = { id: id, tracking: tracking };
+      if (adr && adr.value.trim()) payload.address = adr.value.trim();
+      if (city && city.value.trim()) payload.cityId = city.value.trim();
+      const d = await api('ozon_link', payload);
+      const cur = byId(id);
+      if (cur) Object.assign(cur, d.order);
+      if (d.clients) Object.assign(S.clients, d.clients);
+      toast('Suivi lié : ' + (d.order && d.order.tracking ? d.order.tracking : tracking));
+      if (S.open === id && cur) renderDrawer(cur);
+      render();
+    } catch (e) {
+      toast('Liaison impossible. ' + errText(e), true);
+      if (btn) { btn.disabled = false; btn.textContent = 'Lier'; }
+      if (e.code === 'bad_key' || e.code === 'expired' || e.code === 'locked') { dropKey(); showLogin(errText(e)); }
+    }
+  }
+  async function ozonTrack(id) {
+    const o = byId(id); if (!o || !o.tracking || S.pending[id]) return;
+    const btn = el.drawer.querySelector('[data-ozon-track]');
+    if (btn) { btn.disabled = true; btn.textContent = 'Actualisation…'; }
+    try {
+      const d = await api('ozon_track', { id: id });
+      const cur = byId(id);
+      if (cur) Object.assign(cur, d.order);
+      if (d.clients) { Object.assign(S.clients, d.clients); Object.keys(d.clients).forEach((k) => patchClient(k, d.clients[k])); }
+      toast((d.order && d.order.ozonStatut ? d.order.ozonStatut + ' · ' : '') + id);
+      if (S.open === id && cur) renderDrawer(cur);
+      render();
+    } catch (e) {
+      toast('Suivi non actualisé. ' + errText(e), true);
+      if (btn) { btn.disabled = false; btn.textContent = 'Actualiser le suivi'; }
+      if (e.code === 'bad_key' || e.code === 'expired' || e.code === 'locked') { dropKey(); showLogin(errText(e)); }
     }
   }
   async function copy(text) {
@@ -531,8 +697,8 @@
   function exportCsv() {
     const list = filtered().list;
     if (!list.length) { toast('Rien à exporter', true); return; }
-    const head = ['Reçue le', 'N° commande', 'Nom', 'Téléphone', 'Ville', 'Articles', 'Taille', 'Couleur', 'Nb articles', 'Sous-total (DH)', 'Code promo', 'Remise (%)', 'Livraison (DH)', 'Total (DH)', 'Statut', 'Note interne', 'Mis à jour le', 'Compte client', 'Points utilisés (DH)', 'Points gagnés (DH)', 'Source (pub)'];
-    const lines = [head].concat(list.map((o) => [o.recu, o.id, o.nom, o.tel, o.ville, o.articles, o.taille, o.couleur, o.nb, o.sousTotal, o.promo, o.remise, o.livraison, o.total, o.statut, o.note, o.maj, o.client || '', o.points || 0, o.pointsEarned || 0, o.source || '']));
+    const head = ['Reçue le', 'N° commande', 'Nom', 'Téléphone', 'Ville', 'Articles', 'Taille', 'Couleur', 'Nb articles', 'Sous-total (DH)', 'Code promo', 'Remise (%)', 'Livraison (DH)', 'Total (DH)', 'Statut', 'Tracking Ozon', 'Statut Ozon', 'Note interne', 'Mis à jour le', 'Compte client', 'Points utilisés (DH)', 'Points gagnés (DH)', 'Source (pub)'];
+    const lines = [head].concat(list.map((o) => [o.recu, o.id, o.nom, o.tel, o.ville, o.articles, o.taille, o.couleur, o.nb, o.sousTotal, o.promo, o.remise, o.livraison, o.total, o.statut, o.tracking || '', o.ozonStatut || '', o.note, o.maj, o.client || '', o.points || 0, o.pointsEarned || 0, o.source || '']));
     const csv = '\ufeff' + lines.map((r) => r.map(csvCell).join(';')).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -599,7 +765,7 @@
     const all = S.cl.list;
     el.clientsN.hidden = !S.cl.loaded; el.clientsN.textContent = S.cl.loaded ? String(all.length) : '';
     if (S.view !== 'clients') return;
-    document.title = 'Admin · Clients — Knockout Boxing Gear';
+    document.title = 'Admin redesign · Clients — KOBG lab';
     if (!S.cl.loaded) {
       el.cstats.innerHTML = '';
       el.cpager.innerHTML = '';
@@ -797,6 +963,9 @@
     }
     const s = e.target.closest('[data-to]'); if (s && S.open) return setStatus(S.open, s.dataset.to);
     if (e.target.closest('[data-note]') && S.open) return saveNote(S.open);
+    if (e.target.closest('[data-ozon-ship]') && S.open) return ozonShip(S.open);
+    if (e.target.closest('[data-ozon-link]') && S.open) return ozonLink(S.open);
+    if (e.target.closest('[data-ozon-track]') && S.open) return ozonTrack(S.open);
     const c = e.target.closest('[data-copy]'); if (c) return copy(c.dataset.copy);
   });
   el.drawer.addEventListener('submit', (e) => {
