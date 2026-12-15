@@ -6,7 +6,7 @@ Started: 2026-12-15
 |------|--------|-------|
 | 1 Design tokens | DONE | ease/dur/stage; assert-visual-tokens.js |
 | 2 Chrome / menu | DONE | 44px taps; search leaves burger; menu-h smoke OK |
-| 3 Home composition | pending | |
+| 3 Home composition | DONE | lead frozen; brand-first mobile fold |
 | 4 Shop cards | pending | |
 | 5 PDP | pending | |
 | 6 Cart + commande | pending | |
