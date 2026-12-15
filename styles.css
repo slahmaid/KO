@@ -1594,16 +1594,17 @@ h1, h2, h3, h4 { font-family: var(--display); }
 .search { border-radius: 999px; background: var(--surface); border-color: transparent; }
 .search input { font-family: var(--display); font-stretch: 88%; letter-spacing: .06em; font-size: 13px; font-weight: 600; }
 .search input::placeholder { color: var(--muted); }
-.cart-btn { background: var(--ink); color: #fff; border-radius: 50%; width: 42px; height: 42px; }
+.cart-btn { background: var(--ink); color: #fff; border-radius: 50%; width: 42px; height: 42px; border: 0; box-shadow: none; outline: none; }
 .cart-btn:hover { background: var(--accent); }
-.cart-count { background: var(--accent); color: #fff; top: -3px; right: -3px; box-shadow: 0 0 0 2px #fff; }
+.cart-count { background: var(--accent); color: #fff; top: -3px; right: -3px; box-shadow: none; }
+.cart-btn:not(.has-items) .cart-count { display: none; }
 @media (max-width: 1180px), (max-aspect-ratio: 4/5) {
   .search { background: none; }
   .nav .nav-link { font-size: clamp(34px, 10vw, 46px); font-weight: 850; font-stretch: 72%; letter-spacing: -.01em; line-height: 1; padding: 14px 0; border-bottom: 1px solid var(--line); }
   .nav .nav-link::after { display: none; }
   .nav .nav-num { font-size: 12px; vertical-align: top; margin-right: 10px; }
   .nav-promo { font-family: var(--display); }
-  .cart-btn { width: 40px; height: 40px; }
+  .cart-btn { width: 40px; height: 40px; border: 0; box-shadow: none; }
 }
 
 /* ---------- home hero: giant type + bento ---------- */
@@ -1678,6 +1679,17 @@ h1, h2, h3, h4 { font-family: var(--display); }
 /* ---------- product cards ---------- */
 .product-media { border-radius: var(--r); }
 .tag { background: var(--ink); color: #fff; font-family: var(--display); font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; padding: 5px 10px; }
+@media (max-width: 639px) {
+  .product-tags { top: 6px; left: 6px; right: 6px; max-width: none; gap: 4px; flex-wrap: wrap; }
+  .product-tags .tag {
+    font-size: 8px;
+    letter-spacing: .05em;
+    font-weight: 700;
+    padding: 3px 7px;
+    line-height: 1.15;
+    max-width: min(100%, 11.5em);
+  }
+}
 .product-name { font-family: var(--display); font-weight: 800; font-stretch: 80%; text-transform: uppercase; letter-spacing: .01em; font-size: 16.5px; line-height: 1.1; }
 .product-price { font-family: var(--display); font-stretch: 85%; }
 .product-price strong { font-weight: 700; font-size: 15.5px; }
@@ -2041,6 +2053,54 @@ details.v2-acc > summary::after { margin-right: 0; }
 
 @media (max-width: 1180px), (max-aspect-ratio: 4/5) {
   .header:has(.search:focus-within) .cart-btn, .header:has(.search.is-open) .cart-btn { visibility: hidden; }
+}
+
+/* mobile menu: one viewport, no scroll — scale type/padding with svh; cart stays borderless */
+@media (max-width: 1180px), (max-aspect-ratio: 4/5) {
+  .nav {
+    height: calc(100svh - var(--hdr));
+    max-height: calc(100svh - var(--hdr));
+    height: calc(100dvh - var(--hdr));
+    max-height: calc(100dvh - var(--hdr));
+    overflow: hidden;
+    padding: clamp(4px, 1vh, 10px) 16px calc(10px + var(--safe-b));
+    gap: 0;
+  }
+  .nav > .nav-drop,
+  .nav > a.nav-link { flex: 0 1 auto; min-height: 0; }
+  .nav .nav-link {
+    font-size: clamp(18px, 4.6svh, 32px);
+    font-size: clamp(18px, 4.6dvh, 32px);
+    padding: clamp(4px, 1.05svh, 10px) 0;
+    padding: clamp(4px, 1.05dvh, 10px) 0;
+    line-height: 1.05;
+  }
+  .nav .nav-num { width: 26px; font-size: clamp(9px, 1.4svh, 12px); margin-top: .2em; }
+  .drop-toggle { width: 36px; height: 36px; flex: none; }
+  .drop-menu {
+    padding: 0 0 clamp(4px, .8svh, 10px);
+    padding: 0 0 clamp(4px, .8dvh, 10px);
+    gap: clamp(4px, 1vw, 8px);
+  }
+  .drop-menu picture,
+  .drop-thumb {
+    aspect-ratio: 4 / 3;
+    max-height: clamp(40px, 9svh, 72px);
+    max-height: clamp(40px, 9dvh, 72px);
+  }
+  .drop-menu li a { font-size: clamp(10px, 1.35svh, 12px); gap: 4px; }
+  .nav-promo {
+    margin-top: auto;
+    flex: none;
+    padding: clamp(8px, 1.4svh, 14px) clamp(12px, 3vw, 18px);
+    padding: clamp(8px, 1.4dvh, 14px) clamp(12px, 3vw, 18px);
+    gap: 10px;
+  }
+  .nav-promo-txt { font-size: clamp(11px, 1.5svh, 13px); }
+  .nav-promo-txt strong { font-size: clamp(15px, 2.4svh, 20px); font-size: clamp(15px, 2.4dvh, 20px); }
+  .nav-promo-go { width: 34px; height: 34px; }
+  .cart-btn { border: 0 !important; box-shadow: none !important; outline: none; }
+  .cart-count { box-shadow: none; }
 }
 /* category tiles: the glove sits between the big word and the "Découvrir" link, never under them */
 .v4-tile-pic { top: calc(16px + 15px + 27cqw + 6px); bottom: 40px; }
