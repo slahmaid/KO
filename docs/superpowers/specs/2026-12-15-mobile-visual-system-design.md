@@ -1,7 +1,7 @@
 # Mobile + desktop visual system (conversion-first)
 
 **Date:** 2026-12-15  
-**Status:** Approved in chat (founder) — awaiting spec file review before plan  
+**Status:** Spec approved — plan at `docs/superpowers/plans/2026-12-15-mobile-visual-system.md`  
 **Surfaces:** Home, shop, PDP, cart drawer, commande; header/menu/search chrome  
 **Repo:** redesign / KO (`knockoutboxing.ma`)  
 **Decision Request:** Propose **DR-VISUAL-SYSTEM** (founder approves money/domain/lead-copy separately if opened)
