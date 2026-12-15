@@ -78,7 +78,7 @@
       '<img src="' + esc(src) + '" alt="' + esc(alt) + '" ' + (attrs || '') + ' decoding="async" draggable="false"></picture>';
   };
   // grid cards: 360/640/720 px copies (assets/p/<name>-s / -m; audit L7), when build-catalog-data.js found them
-  var CARD_SIZES = '(max-width: 600px) 47vw, (max-width: 860px) 31vw, (max-width: 1060px) 23vw, (max-width: 1800px) 18vw, 330px';
+  var CARD_SIZES = '(max-width: 600px) 47vw, (max-width: 860px) 31vw, (max-width: 1060px) 29vw, (max-width: 1800px) 21vw, 380px';
   var cardPicture = function (v, alt, attrs) {
     var d = INFO[v.id];
     if (!(d && d.s)) return picture(v.img, alt, attrs);

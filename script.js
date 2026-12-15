@@ -3233,3 +3233,25 @@ const kobgEsc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ 
   // safety: anything still hidden after 4 s (e.g. printed, or skipped by a jump) is shown
   setTimeout(() => els.forEach((el) => el.classList.add('is-v4in')), 4000);
 })();
+
+// Sharp lead cards: the first visible card of a grid is shown twice as large, so it asks for a larger image (sizes only)
+(() => {
+  const LEAD = '(max-width: 759px) 92vw, (max-width: 1099px) 60vw, (max-width: 1800px) 43vw, 780px';
+  const BASE = '(max-width: 860px) 48vw, (max-width: 1060px) 31vw, (max-width: 1800px) 24vw, 450px';
+  const sync = (grid) => {
+    let found = false;
+    grid.querySelectorAll(':scope > .product').forEach((card) => {
+      const lead = !found && !card.hidden;
+      if (lead) found = true;
+      card.querySelectorAll('.product-media > picture:first-child > source, .product-media > picture:first-child > img').forEach((el) => {
+        if (!el.dataset.baseSizes) { const s = el.getAttribute('sizes') || ''; el.dataset.baseSizes = s === LEAD ? BASE : s; }
+        const want = lead ? LEAD : el.dataset.baseSizes;
+        if (want && el.getAttribute('sizes') !== want) el.setAttribute('sizes', want);
+      });
+    });
+  };
+  document.querySelectorAll('.product-grid').forEach((g) => {
+    sync(g);
+    new MutationObserver(() => sync(g)).observe(g, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  });
+})();
