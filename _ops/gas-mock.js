@@ -155,9 +155,10 @@ function makeEnv(opts = {}) {
           if (env.ozonHttp) {
             return { getResponseCode: () => env.ozonHttp, getContentText: () => env.ozonBody || '{"error":"fail"}' };
           }
-          if (/\/city(?:ies)?(?:\?|$)/.test(u) || /\/city$/.test(u) || /\/cities$/.test(u)) {
+          // public catalogue https://api.ozonexpress.ma/cities (and legacy /customers/…/city stubs)
+          if (/api\.ozonexpress\.ma\/cities(?:\?|$)/.test(u) || /\/city(?:ies)?(?:\?|$)/.test(u) || /\/city$/.test(u) || /\/cities$/.test(u)) {
             const body = env.ozonCitiesText != null ? env.ozonCitiesText
-              : JSON.stringify({ CITIES: { 10: { ID: '10', NAME: 'Casablanca' }, 20: { ID: '20', NAME: 'Rabat' }, 30: { ID: '30', NAME: 'Marrakech' } } });
+              : JSON.stringify({ CITIES: { 10: { ID: '10', NAME: 'Casablanca' }, 20: { ID: '20', NAME: 'Rabat' }, 30: { ID: '30', NAME: 'Marrakech' }, 2184: { ID: '2184', NAME: 'Casablanca – Ain Sebaa' } } });
             return { getResponseCode: () => 200, getContentText: () => body };
           }
           if (u.indexOf('/add-parcel') >= 0) {

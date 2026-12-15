@@ -1290,7 +1290,7 @@ test('ozon: cities requires credentials; lists cities when configured', () => {
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.ok(r.cities.some((c) => c.name === 'Casablanca'));
   assert.ok(env.ozon.length >= 1);
-  assert.match(env.ozon[0].url, /\/city$/);
+  assert.match(env.ozon[0].url, /api\.ozonexpress\.ma\/cities/);
 });
 
 test('ozon: ship creates tracking, sets Expédiée, exposes suivi on my_orders', () => {

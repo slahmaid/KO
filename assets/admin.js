@@ -439,7 +439,7 @@
     const adr = ozonPrefillAddress(o);
     let cityHtml;
     if (cities === null) cityHtml = '<p class="pts-muted">Chargement des villes Ozon…</p><select id="ozonCity" disabled><option value="">…</option></select>';
-    else if (!cities.length) cityHtml = '<p class="pts-muted">Villes indisponibles (configurez OZON_CUSTOMER_ID / OZON_API_KEY).</p><select id="ozonCity" disabled><option value="">—</option></select>';
+    else if (!cities.length) cityHtml = '<p class="pts-muted">Villes Ozon indisponibles (réessayez, ou vérifiez OZON_CUSTOMER_ID / OZON_API_KEY puis redéployez le script).</p><select id="ozonCity" disabled><option value="">—</option></select>';
     else cityHtml = '<label class="ozon-lbl" for="ozonCity">Ville Ozon</label><select id="ozonCity"' + (busy ? ' disabled' : '') + '>' +
       '<option value="">Choisir…</option>' +
       cities.map((c) => '<option value="' + esc(c.id) + '"' + (String(c.id) === String(prefCity) ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') +

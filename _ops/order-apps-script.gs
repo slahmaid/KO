@@ -52,6 +52,7 @@ const META_GRAPH_VERSION = 'v23.0';
 const NOTIFY_EMAIL = '';
 // Ozon Express (COD carrier). Credentials live in Script Properties; public track page for customers.
 const OZON_API = 'https://api.ozonexpress.ma/customers/';
+const OZON_CITIES_URL = 'https://api.ozonexpress.ma/cities'; // public city list (not under /customers/…)
 const OZON_TRACK_URL = 'https://ozonexpress.ma/';
 const OZON = {
   cityCacheSec: 86400,           // city list TTL in CacheService
@@ -1304,18 +1305,32 @@ function ozonForm_(fields) {
   return Object.keys(fields).map((k) => encodeURIComponent(k) + '=' + encodeURIComponent(fields[k] == null ? '' : String(fields[k]))).join('&');
 }
 function ozonCities_() {
+  // still require merchant credentials so the admin card only unlocks when Ozon is configured;
+  // the city catalogue itself is a public URL ( /customers/…/city only validates the key ).
   if (!ozonCreds_()) return fail_('no_ozon');
   const cache = CacheService.getScriptCache();
   const hit = cache.get('ozon:cities');
   if (hit) {
     try { return ok_({ cities: JSON.parse(hit), cached: true }); } catch (e) { /* refetch */ }
   }
-  let r = ozonFetch_('city', { method: 'get' });
-  if (r.err && r.err !== 'no_ozon') r = ozonFetch_('cities', { method: 'get' });
+  let r;
+  try {
+    const res = UrlFetchApp.fetch(OZON_CITIES_URL + '?v=' + Date.now(), {
+      method: 'get', muteHttpExceptions: true, followRedirects: true, validateHttpsCertificates: true,
+    });
+    const code = res.getResponseCode();
+    const text = res.getContentText() || '';
+    let json = null;
+    try { json = JSON.parse(text); } catch (e) { json = null; }
+    if (code < 200 || code >= 300) r = { err: 'ozon_api', detail: 'HTTP ' + code, text: text.slice(0, 300) };
+    else r = { ok: true, json: json, text: text };
+  } catch (e) {
+    r = { err: 'ozon_api', detail: String(e && e.message || e).slice(0, 200) };
+  }
   if (r.err) return fail_(r.err, { detail: r.detail || '' });
   const cities = ozonParseCities_(r.json);
   if (!cities.length) return fail_('ozon_api', { detail: 'Liste de villes vide' });
-  try { cache.put('ozon:cities', JSON.stringify(cities), OZON.cityCacheSec); } catch (e) { /* cache size */ }
+  try { cache.put('ozon:cities', JSON.stringify(cities), OZON.cityCacheSec); } catch (e) { /* cache size — list is large */ }
   return ok_({ cities: cities, cached: false });
 }
 function ozonParseCities_(json) {
