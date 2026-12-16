@@ -2919,7 +2919,8 @@ const kobgEsc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ 
     <ul class="reviews-list">${list.map((r) => {
       const img = IMG_RE.test(r.img || '') ? r.img : '';
       const txt = typeof r.text === 'string' ? r.text.trim().slice(0, 600) : '';
-      const meta = [r.city, r.product && typeof r.productName === 'string' ? r.productName : '', when(r.date)].filter((v) => typeof v === 'string' && v.trim()).map(esc).join(' · ');
+      const phone = /^\d{3}$/.test(r.phoneTail || '') ? `•••${r.phoneTail}` : '';
+      const meta = [r.city, r.product && typeof r.productName === 'string' ? r.productName : '', phone, when(r.date)].filter((v) => typeof v === 'string' && v.trim()).map(esc).join(' · ');
       const src = URL_RE.test(r.url || '') ? `<a class="review-src" href="${esc(r.url)}" target="_blank" rel="noopener nofollow">${SOURCES[r.source]}</a>` : `<span class="review-src">${SOURCES[r.source]}</span>`;
       return `
       <li class="review">
