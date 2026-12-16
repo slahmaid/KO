@@ -1146,14 +1146,15 @@ a, button { -webkit-tap-highlight-color: transparent; }
 /* quick add: appears quietly on hover (desktop), lives on the product page on touch screens */
 .product-opt { grid-row: auto; }
 @media (hover: hover) and (pointer: fine) {
-  .product-opt { position: absolute; z-index: 3; left: 12px; top: calc(125cqw - 54px); margin: 0; opacity: 0; translate: 0 6px; transition: opacity .25s var(--ease), translate .25s var(--ease); }
+  /* Size + Ajouter share the media foot; reserve CTA width so they never overlap on 4-col cards */
+  .product-opt { position: absolute; z-index: 3; left: 12px; right: 128px; top: calc(125cqw - 54px); margin: 0; width: auto; max-width: none; opacity: 0; translate: 0 6px; transition: opacity .25s var(--ease), translate .25s var(--ease); }
   .product-opt-lbl { display: none; }
-  .product-size { height: 40px; background-color: rgba(255,255,255,.95); border-color: transparent; font-size: 13.5px; font-weight: 500; }
-  .notch--card { top: calc(125cqw - 54px); right: 12px; opacity: 0; translate: 0 6px; transition: opacity .25s var(--ease), translate .25s var(--ease); }
+  .product-size { height: 40px; width: auto; max-width: 100%; min-width: 0; background-color: rgba(255,255,255,.95); border-color: transparent; font-size: 13.5px; font-weight: 500; }
+  .notch--card { top: calc(125cqw - 54px); right: 12px; left: auto; opacity: 0; translate: 0 6px; transition: opacity .25s var(--ease), translate .25s var(--ease); }
   .product:hover .product-opt, .product:focus-within .product-opt, .product:hover .notch--card, .product:focus-within .notch--card { opacity: 1; translate: 0 0; }
-  .product-add { width: auto; height: 40px; padding: 0 16px 0 12px; border-radius: var(--pill); display: inline-flex; gap: 6px; box-shadow: none; background: var(--ink); color: #fff; font-size: 13.5px; font-weight: 550; }
+  .product-add { width: auto; max-width: 112px; height: 40px; padding: 0 16px 0 12px; border-radius: var(--pill); display: inline-flex; gap: 6px; box-shadow: none; background: var(--ink); color: #fff; font-size: 13.5px; font-weight: 550; white-space: nowrap; }
   .product-add::after { content: "Ajouter"; }
-  .product-add svg { grid-area: auto; width: 15px; height: 15px; }
+  .product-add svg { grid-area: auto; width: 15px; height: 15px; flex-shrink: 0; }
   .product-add .i-check { display: none; }
   .product-add.is-added .i-check { display: block; } .product-add.is-added .i-plus { display: none; }
   .product-add:hover { background: var(--accent); }
