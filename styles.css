@@ -1852,7 +1852,7 @@ h1, h2, h3, h4 { font-family: var(--display); }
   .product-grid > .product:nth-child(1 of .product:not([hidden])), #best-sellers .carousel > .product:nth-child(1 of .product) { grid-column: span 2; grid-row: span 2; }
   .product-grid > .product:nth-child(1 of .product:not([hidden])) .product-media, #best-sellers .carousel > .product:nth-child(1 of .product) .product-media { flex: 1 1 auto; aspect-ratio: auto; min-height: 0; }
   .product-grid > .product:nth-child(1 of .product:not([hidden])) .product-media > picture:first-child, #best-sellers .carousel > .product:nth-child(1 of .product) .product-media > picture:first-child { position: absolute; inset: 0; }
-  .product-grid > .product:nth-child(1 of .product:not([hidden])) .product-media img, #best-sellers .carousel > .product:nth-child(1 of .product) .product-media img { object-fit: contain; }
+  .product-grid > .product:nth-child(1 of .product:not([hidden])) .product-media img, #best-sellers .carousel > .product:nth-child(1 of .product) .product-media img { object-fit: cover; }
   .product-grid > .product:nth-child(1 of .product:not([hidden])) .product-name, #best-sellers .carousel > .product:nth-child(1 of .product) .product-name { font-size: clamp(22px, 2.2vw, 32px); }
   .product-grid > .product:nth-child(1 of .product:not([hidden])) .product-price strong, #best-sellers .carousel > .product:nth-child(1 of .product) .product-price strong { font-size: 20px; }
 }
@@ -1863,7 +1863,7 @@ h1, h2, h3, h4 { font-family: var(--display); }
 @media (max-width: 759px) {
   .product-grid > .product:nth-child(1 of .product:not([hidden])) { grid-column: 1 / -1; }
   .product-grid > .product:nth-child(1 of .product:not([hidden])) .product-media { aspect-ratio: 1 / 1; }
-  .product-grid > .product:nth-child(1 of .product:not([hidden])) .product-media img { object-fit: contain; }
+  .product-grid > .product:nth-child(1 of .product:not([hidden])) .product-media img { object-fit: cover; }
   .product-grid > .product:nth-child(1 of .product:not([hidden])) .product-name { font-size: 22px; }
 }
 
