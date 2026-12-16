@@ -2032,7 +2032,11 @@ function kobgAdSource() {
       history.replaceState(null, '', f === 'tous' ? location.pathname : `#${f}`);
     }));
     sortSel?.addEventListener('change', applySort);
-    const fromHash = (scroll) => applyFilter(safeDecode(location.hash.slice(1)) || 'tous', { scroll });
+    const fromHash = (scroll) => {
+      // No filter chips (protecteur corporel): always show every product; ignore color hashes
+      const f = chips.length ? (safeDecode(location.hash.slice(1)) || 'tous') : 'tous';
+      applyFilter(f, { scroll });
+    };
     window.addEventListener('hashchange', () => fromHash(true));
     fromHash(false);
     // arriving with #gants-de-sparring: the other group just got hidden, so land on it again

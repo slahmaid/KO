@@ -754,6 +754,9 @@ details.v2-acc[open] > summary::after { rotate: 45deg; }
   .shop[data-shop] > .shop-bar .chip[aria-pressed="true"] span { color: var(--muted); }
   .shop[data-shop] > .shop-bar .sort { flex-direction: column; align-items: stretch; padding-top: 14px; border-top: 1px solid var(--line); }
   .shop[data-shop] > :not(.sub-hero):not(.shop-bar) { grid-column: 2; }
+  /* listing with no filter bar (e.g. protecteur corporel): full-width product grid */
+  .shop[data-shop]:not(:has(.shop-bar)) { grid-template-columns: minmax(0, 1fr); }
+  .shop[data-shop]:not(:has(.shop-bar)) > :not(.sub-hero) { grid-column: 1; }
 }
 
 /* mobile filter bottom sheet (v2, built by script.js addition) */
