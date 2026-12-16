@@ -289,10 +289,9 @@ body.menu-open .burger span:nth-child(3) { top: 21px; transform: rotate(-45deg);
 .product { position: relative; display: flex; flex-direction: column; background: transparent; min-width: 0; }
 .product-media { position: relative; aspect-ratio: 4/5; border-radius: var(--r); background: #fff; overflow: hidden; }
 .product-media picture { display: block; width: 100%; height: 100%; }
-.product-media img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: normal; padding: 8%; transition: opacity .35s, transform .6s cubic-bezier(.2,.7,.2,1); }
+.product-media img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: normal; padding: 8%; transition: opacity .35s; }
 .product-media .v2-alt { position: absolute; inset: 0; opacity: 0; }
 @media (hover: hover) {
-  .product:hover .product-media img { transform: scale(1.03); }
   .product:hover .product-media:has(.v2-alt) > picture:not(.v2-alt) img { opacity: 0; }
   .product:hover .product-media .v2-alt { opacity: 1; }
 }
@@ -1130,9 +1129,8 @@ a, button { -webkit-tap-highlight-color: transparent; }
 /* ---------- product card: image, name, price, one tag ---------- */
 .product { container-type: inline-size; }
 .product-media { aspect-ratio: 4/5; border-radius: var(--r); background: #fff !important; }
-.product-media img { padding: 0; object-fit: cover; mix-blend-mode: normal; transition: opacity .45s var(--ease), transform .8s var(--ease); }
-.product-media .v2-alt img { object-fit: contain; padding: 0; }
-@media (hover: hover) { .product:hover .product-media img { transform: scale(1.025); } }
+.product-media img { padding: 0; object-fit: cover; mix-blend-mode: normal; transition: opacity .45s var(--ease); }
+.product-media .v2-alt img { object-fit: cover; padding: 0; }
 .product-tags { top: 12px; left: 12px; }
 .product-tags .tag ~ .tag { display: none; }
 .tag { padding: 4px 10px; background: rgba(255,255,255,.88); font-size: 11.5px; font-weight: 550; color: var(--ink-2); box-shadow: none; }
@@ -1820,7 +1818,7 @@ h1, h2, h3, h4 { font-family: var(--display); }
   .shop-bar { gap: 10px; }
 }
 .product-add { font-family: var(--display); text-transform: uppercase; letter-spacing: .08em; font-stretch: 88%; font-weight: 750; }
-@media (hover: hover) { .product:hover .product-media img { transform: scale(1.05); } .product:hover .product-name a { color: var(--accent); } }
+@media (hover: hover) { .product:hover .product-name a { color: var(--accent); } }
 .product-name a { transition: color .25s; }
 
 /* home best-sellers: one hero card + a "see all" tile */
