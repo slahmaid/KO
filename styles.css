@@ -2337,3 +2337,15 @@ details.v2-acc > summary::after { margin-right: 0; }
 .toast { transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
 .pp-add, .product-add { transition: background var(--dur) var(--ease), color var(--dur) var(--ease), transform var(--dur) var(--ease); }
 .pp-bar { transition: transform var(--dur) var(--ease); }
+
+/* Gloves menu: photo left, title right; multiply drops the photo's white plate into the card */
+.drop-menu { grid-template-columns: repeat(3, 250px); }
+.drop-menu li a { flex-direction: row; align-items: center; gap: 12px; padding: 8px 14px 8px 8px; background: var(--stage); border-radius: 14px; text-align: left; }
+.drop-menu li a:hover { background: var(--surface-2); }
+.drop-menu picture, .drop-thumb { flex: none; width: 56px; height: 56px; aspect-ratio: 1 / 1; max-height: none; background: none; border-radius: 10px; }
+.drop-thumb { object-fit: cover; mix-blend-mode: multiply; }
+.drop-lbl { padding: 0; line-height: 1.2; }
+@media (max-width: 1180px), (max-aspect-ratio: 4/5) {
+  .drop-menu { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .drop-menu li a, .drop-menu li a:hover { padding: 8px 14px 8px 8px; background: var(--stage); font-size: 14px; gap: 14px; }
+}
