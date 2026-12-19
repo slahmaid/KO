@@ -1673,6 +1673,7 @@ h1, h2, h3, h4 { font-family: var(--display); }
   #best-sellers .carousel > .product:nth-child(1 of .product) .product-media { aspect-ratio: 1 / 1; }
   #best-sellers .carousel > .product:nth-child(1 of .product) .product-name { font-size: 20px; }
   .pp-related .carousel > li:nth-child(n+5) { display: flex; }
+  .pp-related .carousel > li:last-child:nth-child(odd) { display: none; }
 }
 @media (min-width: 1100px) {
   #best-sellers .carousel { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 48px 24px; }
@@ -1697,11 +1698,12 @@ h1, h2, h3, h4 { font-family: var(--display); }
 @media (max-width: 759px) and (hover: hover) and (pointer: fine) {
   .product-opt, .notch--card { display: none; }
 }
+/* Phone: feature the first card only when the visible count is odd, so rows of two never leave an orphan */
 @media (max-width: 759px) {
-  .product-grid > .product:nth-child(1 of .product:not([hidden])) { grid-column: 1 / -1; }
-  .product-grid > .product:nth-child(1 of .product:not([hidden])) .product-media { aspect-ratio: 1 / 1; }
-  .product-grid > .product:nth-child(1 of .product:not([hidden])) .product-media img { object-fit: cover; }
-  .product-grid > .product:nth-child(1 of .product:not([hidden])) .product-name { font-size: 22px; }
+  .product-grid > .product:nth-child(1 of .product:not([hidden])):nth-last-child(odd of .product:not([hidden])) { grid-column: 1 / -1; }
+  .product-grid > .product:nth-child(1 of .product:not([hidden])):nth-last-child(odd of .product:not([hidden])) .product-media { aspect-ratio: 1 / 1; }
+  .product-grid > .product:nth-child(1 of .product:not([hidden])):nth-last-child(odd of .product:not([hidden])) .product-media img { object-fit: cover; }
+  .product-grid > .product:nth-child(1 of .product:not([hidden])):nth-last-child(odd of .product:not([hidden])) .product-name { font-size: 22px; }
 }
 
 /* ---------- home: category index ---------- */
