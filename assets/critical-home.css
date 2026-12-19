@@ -2042,3 +2042,9 @@ details.v2-acc > summary::after { margin-right: 0; }
   .nav-social-link svg { width: 20px; height: 20px; }
   .nav-social + .nav-promo { margin-top: 0; }
 }
+
+/* Open phone menu never scrolls */
+@media (max-width: 1180px), (max-aspect-ratio: 4/5) {
+  html:has(body.menu-open) { overflow: hidden; overscroll-behavior: none; }
+  body.menu-open .nav { overflow: hidden; overscroll-behavior: none; touch-action: none; }
+}

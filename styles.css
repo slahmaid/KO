@@ -2231,15 +2231,15 @@ details.v2-acc > summary::after { margin-right: 0; }
 /* mobile menu: height = space under sticky header (JS sets --menu-h). Fixed positioning
    can't be used: .header backdrop-filter makes fixed children resolve against the header
    box, so the sheet collapses. 100dvh - --hdr overshoots when gw-bar offsets the header.
-   overflow-y:auto so a short viewport never traps touch. Cart stays borderless. */
+   The open sheet never scrolls (content is sized to fit). Cart stays borderless. */
 @media (max-width: 1180px), (max-aspect-ratio: 4/5) {
+  html:has(body.menu-open) { overflow: hidden; overscroll-behavior: none; }
   body.menu-open .nav {
     height: var(--menu-h, calc(100dvh - 100%));
     max-height: var(--menu-h, calc(100dvh - 100%));
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
   }
   .nav {
     padding: clamp(4px, 1vh, 10px) 16px calc(10px + var(--safe-b));
