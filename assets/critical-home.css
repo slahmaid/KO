@@ -2033,3 +2033,12 @@ details.v2-acc > summary::after { margin-right: 0; }
   .drop-menu li a, .drop-menu li a:hover { padding: 6px 8px 6px 6px; background: var(--stage); font-size: 11px; letter-spacing: .02em; gap: 6px; border-radius: 12px; }
   .drop-menu picture, .drop-thumb { width: 38px; height: 38px; border-radius: 8px; }
 }
+
+/* Phone menu: social links above the delivery card */
+.nav-social { display: none; }
+@media (max-width: 1180px), (max-aspect-ratio: 4/5) {
+  .nav-social { display: flex; gap: 10px; margin: auto 0 0; padding: 16px 0 12px; list-style: none; }
+  .nav-social-link { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line-2); color: var(--ink); display: grid; place-items: center; }
+  .nav-social-link svg { width: 20px; height: 20px; }
+  .nav-social + .nav-promo { margin-top: 0; }
+}
