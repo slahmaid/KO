@@ -1693,6 +1693,11 @@ h1, h2, h3, h4 { font-family: var(--display); }
   .product-grid > .product:nth-child(1 of .product:not([hidden])) .product-opt, #best-sellers .carousel > .product:nth-child(1 of .product) .product-opt { top: 18px; left: auto; right: 132px; }
   .product-grid > .product:nth-child(1 of .product:not([hidden])) .notch--card, #best-sellers .carousel > .product:nth-child(1 of .product) .notch--card { top: 18px; right: 18px; }
 }
+/* Featured media is 1:1 below 760px, so the hover bar sits at 100cqw, not 125cqw */
+@media (max-width: 759px) and (hover: hover) and (pointer: fine) {
+  .product-grid > .product:nth-child(1 of .product:not([hidden])) .product-opt, #best-sellers .carousel > .product:nth-child(1 of .product) .product-opt,
+  .product-grid > .product:nth-child(1 of .product:not([hidden])) .notch--card, #best-sellers .carousel > .product:nth-child(1 of .product) .notch--card { top: calc(100cqw - 54px); }
+}
 @media (max-width: 759px) {
   .product-grid > .product:nth-child(1 of .product:not([hidden])) { grid-column: 1 / -1; }
   .product-grid > .product:nth-child(1 of .product:not([hidden])) .product-media { aspect-ratio: 1 / 1; }
